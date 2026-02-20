@@ -1,0 +1,245 @@
+name: "🔧 06 · Auto-Fix & Heal — Self-Healing Code Enhancement"
+
+# ============================================================
+# When validation or chaos tests fail, this workflow:
+# 1. Diagnoses root cause using AI agents
+# 2. Auto-generates fix code
+# 3. Auto-commits to fix branch
+# 4. Re-triggers the failed test pipeline
+# 5. Logs everything in the control plane
+# ============================================================
+on:
+  workflow_dispatch:
+    inputs:
+      idea_id:
+        description: "Idea ID"
+        required: true
+        type: string
+      issue_number:
+        description: "Control plane issue number"
+        required: false
+        type: string
+      trigger:
+        description: "What triggered the auto-fix"
+        required: false
+        default: "manual"
+        type: choice
+        options: [manual, chaos-failure, validation-failure, monitor-alert, codeql-alert]
+      chaos_score:
+        description: "Chaos score that failed"
+        required: false
+        type: string
+      validation_score:
+        description: "Validation score that failed"
+        required: false
+        type: string
+  repository_dispatch:
+    types: [auto-fix-trigger, auto-heal-trigger]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  security-events: read
+
+concurrency:
+  group: auto-fix-${{ github.event.inputs.idea_id || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  # ─────────────────────────────────────────────────────────────
+  # JOB 1 — Diagnose Root Cause
+  # ─────────────────────────────────────────────────────────────
+  diagnose:
+    name: "🔍 Auto-Diagnose Root Cause"
+    runs-on: ubuntu-latest
+    outputs:
+      diagnosis: ${{ steps.diagnose.outputs.diagnosis }}
+      fix_type: ${{ steps.diagnose.outputs.fix_type }}
+      files_affected: ${{ steps.diagnose.outputs.files_affected }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: 🔍 Auto-Diagnose
+        id: diagnose
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+          TRIGGER: ${{ github.event.inputs.trigger }}
+          CHAOS_SCORE: ${{ github.event.inputs.chaos_score }}
+          VALIDATION_SCORE: ${{ github.event.inputs.validation_score }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python src/agents/validation/auto_diagnostician.py
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 2 — Generate & Apply Fix
+  # ─────────────────────────────────────────────────────────────
+  generate-fix:
+    name: "🔧 Generate & Apply Auto-Fix"
+    runs-on: ubuntu-latest
+    needs: diagnose
+    outputs:
+      fix_applied: ${{ steps.fix.outputs.applied }}
+      fix_branch: ${{ steps.fix.outputs.branch }}
+      pr_number: ${{ steps.fix.outputs.pr_number }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Configure Git
+        run: |
+          git config --global user.name "Infinity Auto-Healer"
+          git config --global user.email "auto-healer@infinity-x-one-systems.com"
+
+      - name: 🔧 Generate & Apply Fix
+        id: fix
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+          ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
+          DIAGNOSIS: ${{ needs.diagnose.outputs.diagnosis }}
+          FIX_TYPE: ${{ needs.diagnose.outputs.fix_type }}
+          FILES_AFFECTED: ${{ needs.diagnose.outputs.files_affected }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python src/agents/validation/auto_healer.py
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 3 — Verify Fix & Re-trigger Tests
+  # ─────────────────────────────────────────────────────────────
+  verify-and-retrigger:
+    name: "✅ Verify Fix & Re-trigger Pipeline"
+    runs-on: ubuntu-latest
+    needs: generate-fix
+    if: needs.generate-fix.outputs.fix_applied == 'true'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: 🔍 Quick Verify Fix
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+          FIX_BRANCH: ${{ needs.generate-fix.outputs.fix_branch }}
+        run: python src/agents/validation/fix_verifier.py
+
+      - name: Re-trigger appropriate pipeline
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const trigger = '${{ github.event.inputs.trigger }}';
+            let workflowId;
+
+            if (trigger === 'chaos-failure') {
+              workflowId = '04-sandbox-chaos-test.yml';
+            } else if (trigger === 'validation-failure') {
+              workflowId = '05-validation-suite.yml';
+            } else {
+              workflowId = '04-sandbox-chaos-test.yml';
+            }
+
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: workflowId,
+              ref: 'main',
+              inputs: {
+                idea_id: '${{ github.event.inputs.idea_id }}',
+                issue_number: '${{ github.event.inputs.issue_number || "" }}'
+              }
+            });
+            console.log(`✅ Re-triggered ${workflowId}`);
+
+      - name: Update control plane issue
+        if: github.event.inputs.issue_number != ''
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: parseInt('${{ github.event.inputs.issue_number }}'),
+              body: [
+                '## 🔧 Auto-Fix Applied',
+                '',
+                `**Trigger:** ${{ github.event.inputs.trigger }}`,
+                `**Fix Branch:** \`${{ needs.generate-fix.outputs.fix_branch }}\``,
+                `**PR:** #${{ needs.generate-fix.outputs.pr_number }}`,
+                '',
+                '### 🔄 Pipeline re-triggered — monitoring...',
+              ].join('\n')
+            }).catch(console.error);
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 4 — Escalate if Fix Failed
+  # ─────────────────────────────────────────────────────────────
+  escalate-if-failed:
+    name: "🚨 Escalate Failed Fix"
+    runs-on: ubuntu-latest
+    needs: generate-fix
+    if: needs.generate-fix.outputs.fix_applied == 'false'
+
+    steps:
+      - name: Create escalation issue
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `🚨 Auto-Fix Failed — Manual Review Required [idea-${{ github.event.inputs.idea_id }}]`,
+              body: [
+                '## 🚨 Auto-Fix Could Not Resolve Issue',
+                '',
+                `**Idea ID:** \`${{ github.event.inputs.idea_id }}\``,
+                `**Trigger:** ${{ github.event.inputs.trigger }}`,
+                `**Chaos Score:** ${{ github.event.inputs.chaos_score || 'N/A' }}%`,
+                `**Validation Score:** ${{ github.event.inputs.validation_score || 'N/A' }}%`,
+                '',
+                '### Required Action',
+                '1. Review the diagnosis artifacts',
+                '2. Apply manual fix or provide guidance',
+                '3. Close this issue when resolved',
+                '',
+                '> Auto-generated by Infinity Invention Machine Auto-Healer',
+              ].join('\n'),
+              labels: ['escalation', 'manual-review-required', 'auto-fix-failed']
+            });

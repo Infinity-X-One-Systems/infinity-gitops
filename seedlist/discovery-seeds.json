@@ -1,0 +1,43 @@
+{
+  "seeds": [
+    "producthunt.com",
+    "crunchbase.com",
+    "techcrunch.com",
+    "ycombinator.com/companies",
+    "a16z.com",
+    "sequoiacap.com",
+    "gartner.com/research",
+    "forrester.com/research",
+    "mckinsey.com/insights",
+    "hbr.org",
+    "venturebeat.com",
+    "wired.com",
+    "arxiv.org/list/cs.AI",
+    "github.com/trending",
+    "devhunt.org",
+    "betalist.com",
+    "alternativeto.net",
+    "g2.com",
+    "capterra.com",
+    "statista.com",
+    "ibisworld.com",
+    "marketsandmarkets.com",
+    "grandviewresearch.com",
+    "openai.com/research",
+    "anthropic.com/research",
+    "huggingface.co/papers",
+    "paperswithcode.com",
+    "patents.google.com",
+    "uspto.gov",
+    "sec.gov/cgi-bin/browse-edgar"
+  ],
+  "categories": {
+    "fintech": ["fintech.global", "fintechnews.org", "thefinancialist.com"],
+    "healthtech": ["healthtechmag.com", "mobihealthnews.com", "hitconsultant.net"],
+    "legaltech": ["legaltechnology.com", "legaltech.com"],
+    "proptech": ["propmodo.com", "geekwire.com/real-estate"],
+    "edtech": ["edsurge.com", "edtechmagazine.com"],
+    "ai-tool": ["theresanaiforthat.com", "toolify.ai", "futurepedia.io"]
+  },
+  "refresh_hours": 6
+}

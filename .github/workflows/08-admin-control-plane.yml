@@ -1,0 +1,256 @@
+name: "🎛️ 08 · Admin Control Plane — Projects Sync & Pages Deploy"
+
+# ============================================================
+# Maintains the Admin Control Plane:
+# - Syncs GitHub Projects board with pipeline status
+# - Deploys TAP Protocol Enterprise UI to GitHub Pages
+# - Runs on schedule + whenever content changes
+# ============================================================
+on:
+  schedule:
+    # Every 15 minutes — keep Projects board and Pages fresh
+    - cron: "*/15 * * * *"
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - ".infinity/**"
+      - "genesis_manifest.json"
+  workflow_dispatch:
+    inputs:
+      force_pages_rebuild:
+        description: "Force Pages rebuild"
+        required: false
+        default: "false"
+        type: boolean
+  issues:
+    types: [labeled, unlabeled, closed]
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+  pages: write
+  id-token: write
+  projects: write
+
+concurrency:
+  group: admin-control-plane
+  cancel-in-progress: false
+
+jobs:
+  # ─────────────────────────────────────────────────────────────
+  # JOB 1 — Operator Command Detection (issue comments)
+  # ─────────────────────────────────────────────────────────────
+  operator-command-detection:
+    name: "🎤 Detect Operator Commands"
+    runs-on: ubuntu-latest
+    if: github.event_name == 'issue_comment'
+    outputs:
+      command_detected: ${{ steps.detect.outputs.detected }}
+      command: ${{ steps.detect.outputs.command }}
+      issue_number: ${{ steps.detect.outputs.issue_number }}
+      idea_id: ${{ steps.detect.outputs.idea_id }}
+
+    steps:
+      - name: Detect operator command
+        id: detect
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const comment = context.payload.comment.body.trim();
+            const issueNumber = context.payload.issue.number;
+
+            // Extract idea_id from issue body
+            const issueBody = context.payload.issue.body || '';
+            const ideaMatch = issueBody.match(/idea[\s-]?id[:\s`]+([a-zA-Z0-9_-]+)/i);
+            const ideaId = ideaMatch ? ideaMatch[1] : String(issueNumber);
+
+            const commands = ['/approve', '/reject', '/retry', '/deliver', '/status', '/fix'];
+            const detected = commands.find(cmd => comment.startsWith(cmd));
+
+            if (detected) {
+              core.setOutput('detected', 'true');
+              core.setOutput('command', detected);
+              core.setOutput('issue_number', String(issueNumber));
+              core.setOutput('idea_id', ideaId);
+              console.log(`Command detected: ${detected} for issue #${issueNumber}`);
+            } else {
+              core.setOutput('detected', 'false');
+            }
+
+      - name: Execute /approve command
+        if: steps.detect.outputs.command == '/approve'
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const issueNumber = parseInt('${{ steps.detect.outputs.issue_number }}');
+
+            // Add approved label
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issueNumber,
+              labels: ['operator-approved']
+            }).catch(() => {});
+
+            // Trigger final delivery
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: '07-delivery-system.yml',
+              ref: 'main',
+              inputs: {
+                idea_id: '${{ steps.detect.outputs.idea_id }}',
+                issue_number: String(issueNumber)
+              }
+            }).catch(console.error);
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issueNumber,
+              body: '✅ **Operator Approved** — Final delivery initiated!'
+            });
+
+      - name: Execute /retry command
+        if: steps.detect.outputs.command == '/retry'
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: '04-sandbox-chaos-test.yml',
+              ref: 'main',
+              inputs: {
+                idea_id: '${{ steps.detect.outputs.idea_id }}',
+                issue_number: '${{ steps.detect.outputs.issue_number }}'
+              }
+            });
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: parseInt('${{ steps.detect.outputs.issue_number }}'),
+              body: '🔄 **Retry triggered** — re-running chaos tests and validation pipeline.'
+            });
+
+      - name: Execute /fix command
+        if: steps.detect.outputs.command == '/fix'
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: '06-auto-fix-heal.yml',
+              ref: 'main',
+              inputs: {
+                idea_id: '${{ steps.detect.outputs.idea_id }}',
+                issue_number: '${{ steps.detect.outputs.issue_number }}',
+                trigger: 'manual'
+              }
+            });
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 2 — Sync Projects Board
+  # ─────────────────────────────────────────────────────────────
+  sync-projects:
+    name: "📋 Sync GitHub Projects Board"
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: 📋 Sync Projects Board
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ORG_NAME: ${{ github.repository_owner }}
+        run: python src/agents/control_plane/projects_sync.py
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 3 — Generate Pages Dashboard Data
+  # ─────────────────────────────────────────────────────────────
+  generate-dashboard-data:
+    name: "📊 Generate Dashboard Data"
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || github.event_name == 'push' || github.event.inputs.force_pages_rebuild == 'true'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: 📊 Generate Dashboard Data
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ORG_NAME: ${{ github.repository_owner }}
+        run: python src/agents/control_plane/dashboard_generator.py
+
+      - name: Configure Git
+        run: |
+          git config --global user.name "Infinity Control Plane"
+          git config --global user.email "control-plane@infinity-x-one-systems.com"
+
+      - name: Commit dashboard data
+        run: |
+          git add docs/
+          git diff --cached --quiet || git commit -m "📊 Dashboard data refresh [skip ci]"
+          git push || true
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 4 — Deploy GitHub Pages (TAP Protocol UI)
+  # ─────────────────────────────────────────────────────────────
+  deploy-pages:
+    name: "🌐 Deploy TAP Protocol UI to GitHub Pages"
+    runs-on: ubuntu-latest
+    needs: generate-dashboard-data
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

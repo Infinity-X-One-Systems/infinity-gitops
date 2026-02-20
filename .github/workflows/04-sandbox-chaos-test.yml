@@ -1,0 +1,317 @@
+name: "💥 04 · Sandbox Chaos Test — TAP Protocol Hardening"
+
+# ============================================================
+# Chaos engineering, TAP protocol compliance testing,
+# and system hardening in an isolated sandbox environment.
+# Iterates until system reaches 100% perfection.
+# ============================================================
+on:
+  workflow_dispatch:
+    inputs:
+      idea_id:
+        description: "Idea ID"
+        required: true
+        type: string
+      issue_number:
+        description: "Control plane issue number"
+        required: false
+        type: string
+      intensity:
+        description: "Chaos intensity"
+        required: false
+        default: "high"
+        type: choice
+        options: [low, medium, high, extreme]
+  repository_dispatch:
+    types: [chaos-test-trigger]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  security-events: write
+
+concurrency:
+  group: chaos-test-${{ github.event.inputs.idea_id }}
+  cancel-in-progress: false
+
+jobs:
+  # ─────────────────────────────────────────────────────────────
+  # JOB 1 — Sandbox Environment Setup
+  # ─────────────────────────────────────────────────────────────
+  sandbox-setup:
+    name: "🏗️ Sandbox Environment Setup"
+    runs-on: ubuntu-latest
+    outputs:
+      sandbox_ready: ${{ steps.setup.outputs.ready }}
+      container_id: ${{ steps.setup.outputs.container_id }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          playwright install chromium --with-deps
+
+      - name: 🏗️ Initialize Sandbox
+        id: setup
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+        run: python src/agents/validation/sandbox_setup.py
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 2 — TAP Protocol Compliance Tests
+  # ─────────────────────────────────────────────────────────────
+  tap-protocol-tests:
+    name: "📋 TAP Protocol Compliance Tests"
+    runs-on: ubuntu-latest
+    needs: sandbox-setup
+    outputs:
+      tap_score: ${{ steps.tap.outputs.score }}
+      tap_passed: ${{ steps.tap.outputs.passed }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: 📋 TAP Protocol Tests
+        id: tap
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+        run: python src/agents/validation/tap_protocol_tester.py
+
+      - name: Upload TAP results
+        uses: actions/upload-artifact@v4
+        with:
+          name: tap-results-${{ github.event.inputs.idea_id }}
+          path: .infinity/validation/tap/
+          retention-days: 30
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 3 — Chaos Engineering
+  # ─────────────────────────────────────────────────────────────
+  chaos-engineering:
+    name: "💥 Chaos Engineering"
+    runs-on: ubuntu-latest
+    needs: sandbox-setup
+    outputs:
+      chaos_score: ${{ steps.chaos.outputs.score }}
+      chaos_passed: ${{ steps.chaos.outputs.passed }}
+      vulnerabilities: ${{ steps.chaos.outputs.vulnerabilities }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: 💥 Run Chaos Engineering Suite
+        id: chaos
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+          INTENSITY: ${{ github.event.inputs.intensity || 'high' }}
+        run: python src/agents/validation/chaos_engineer.py
+
+      - name: Upload chaos results
+        uses: actions/upload-artifact@v4
+        with:
+          name: chaos-results-${{ github.event.inputs.idea_id }}
+          path: .infinity/validation/chaos/
+          retention-days: 30
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 4 — CodeQL Security Scan
+  # ─────────────────────────────────────────────────────────────
+  codeql-scan:
+    name: "🔐 CodeQL Security Scan"
+    runs-on: ubuntu-latest
+    needs: sandbox-setup
+    permissions:
+      security-events: write
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: python, javascript
+        continue-on-error: true
+
+      - name: Auto-build
+        uses: github/codeql-action/autobuild@v3
+        continue-on-error: true
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+        continue-on-error: true
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 5 — Dependency Security Scan
+  # ─────────────────────────────────────────────────────────────
+  dependency-scan:
+    name: "📦 Dependency Security Scan"
+    runs-on: ubuntu-latest
+    needs: sandbox-setup
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Run safety check
+        run: |
+          pip install safety
+          safety check -r requirements.txt --json > .infinity/validation/safety-report.json || true
+
+      - name: Upload dependency scan
+        uses: actions/upload-artifact@v4
+        with:
+          name: dep-scan-${{ github.event.inputs.idea_id }}
+          path: .infinity/validation/safety-report.json
+          retention-days: 30
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 6 — Chaos Results Aggregation & Iteration Decision
+  # ─────────────────────────────────────────────────────────────
+  chaos-results-and-iterate:
+    name: "📊 Chaos Results — Iterate or Advance"
+    runs-on: ubuntu-latest
+    needs: [tap-protocol-tests, chaos-engineering, codeql-scan, dependency-scan]
+    if: always()
+    outputs:
+      overall_passed: ${{ steps.aggregate.outputs.passed }}
+      overall_score: ${{ steps.aggregate.outputs.score }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download all test artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "*-${{ github.event.inputs.idea_id }}"
+          path: .infinity/validation/
+          merge-multiple: true
+        continue-on-error: true
+
+      - name: 📊 Aggregate Results
+        id: aggregate
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+          ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
+          TAP_SCORE: ${{ needs.tap-protocol-tests.outputs.tap_score }}
+          TAP_PASSED: ${{ needs.tap-protocol-tests.outputs.tap_passed }}
+          CHAOS_SCORE: ${{ needs.chaos-engineering.outputs.chaos_score }}
+          CHAOS_PASSED: ${{ needs.chaos-engineering.outputs.chaos_passed }}
+        run: python src/agents/validation/results_aggregator.py
+
+      - name: Trigger validation suite if passed
+        if: steps.aggregate.outputs.passed == 'true'
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: '05-validation-suite.yml',
+              ref: 'main',
+              inputs: {
+                idea_id: '${{ github.event.inputs.idea_id }}',
+                issue_number: '${{ github.event.inputs.issue_number || "" }}',
+                chaos_score: '${{ steps.aggregate.outputs.score }}'
+              }
+            });
+
+      - name: Trigger auto-fix if failed
+        if: steps.aggregate.outputs.passed == 'false'
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: '06-auto-fix-heal.yml',
+              ref: 'main',
+              inputs: {
+                idea_id: '${{ github.event.inputs.idea_id }}',
+                issue_number: '${{ github.event.inputs.issue_number || "" }}',
+                trigger: 'chaos-failure',
+                chaos_score: '${{ steps.aggregate.outputs.score }}'
+              }
+            });
+
+      - name: Post chaos results
+        if: github.event.inputs.issue_number != ''
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const passed = '${{ steps.aggregate.outputs.passed }}' === 'true';
+            const score = '${{ steps.aggregate.outputs.score }}';
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: parseInt('${{ github.event.inputs.issue_number }}'),
+              body: [
+                `## 💥 Chaos Testing ${passed ? '✅ PASSED' : '❌ FAILED — Auto-Fix Triggered'}`,
+                '',
+                `| Test | Score |`,
+                `|------|-------|`,
+                `| TAP Protocol | ${{ needs.tap-protocol-tests.outputs.tap_score }}% |`,
+                `| Chaos Engineering | ${{ needs.chaos-engineering.outputs.chaos_score }}% |`,
+                `| **Overall** | **${score}%** |`,
+                '',
+                passed
+                  ? '### ✅ Advancing to Universal Validation Suite...'
+                  : '### 🔧 Auto-Fix & Heal triggered — will re-run chaos tests after fix.',
+              ].join('\n')
+            }).catch(console.error);

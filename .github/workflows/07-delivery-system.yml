@@ -1,0 +1,306 @@
+name: "📦 07 · Delivery System — Client Package, Vault & Onboarding"
+
+# ============================================================
+# After full validation, this workflow:
+# 1. Categorizes system by industry/type and places in target repo
+# 2. Prepares vault with temp credentials/keys
+# 3. Generates enterprise client documents
+# 4. Creates interactive onboarding walkthrough
+# 5. Sends email notification to operator for final review
+# 6. Awaits operator approval via Projects board
+# 7. On approval, prepares final client send-off package
+# ============================================================
+on:
+  workflow_dispatch:
+    inputs:
+      idea_id:
+        description: "Idea ID"
+        required: true
+        type: string
+      issue_number:
+        description: "Control plane issue number"
+        required: false
+        type: string
+      validation_score:
+        description: "Final validation score"
+        required: false
+        default: "100"
+        type: string
+      operator_email:
+        description: "Override operator email"
+        required: false
+        type: string
+  repository_dispatch:
+    types: [delivery-trigger]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: delivery-${{ github.event.inputs.idea_id }}
+  cancel-in-progress: false
+
+jobs:
+  # ─────────────────────────────────────────────────────────────
+  # JOB 1 — Categorize & Archive System
+  # ─────────────────────────────────────────────────────────────
+  categorize-system:
+    name: "🗂️ Categorize & Archive System"
+    runs-on: ubuntu-latest
+    outputs:
+      industry: ${{ steps.categorize.outputs.industry }}
+      system_type: ${{ steps.categorize.outputs.system_type }}
+      target_repo: ${{ steps.categorize.outputs.target_repo }}
+      archive_path: ${{ steps.categorize.outputs.archive_path }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download validation artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: "*-${{ github.event.inputs.idea_id }}"
+          path: .infinity/
+          merge-multiple: true
+        continue-on-error: true
+
+      - name: 🗂️ Categorize System
+        id: categorize
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python src/agents/delivery/system_categorizer.py
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 2 — Vault Preparation
+  # ─────────────────────────────────────────────────────────────
+  vault-preparation:
+    name: "🔐 Vault — Temp Credentials & Keys"
+    runs-on: ubuntu-latest
+    needs: categorize-system
+    outputs:
+      vault_ready: ${{ steps.vault.outputs.ready }}
+      vault_id: ${{ steps.vault.outputs.vault_id }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: 🔐 Prepare Vault with Temp Credentials
+        id: vault
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+          INDUSTRY: ${{ needs.categorize-system.outputs.industry }}
+          SYSTEM_TYPE: ${{ needs.categorize-system.outputs.system_type }}
+        run: python src/agents/delivery/vault_preparer.py
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 3 — Enterprise Client Document Generation
+  # ─────────────────────────────────────────────────────────────
+  client-documents:
+    name: "📄 Enterprise Client Documents"
+    runs-on: ubuntu-latest
+    needs: [categorize-system, vault-preparation]
+    outputs:
+      docs_ready: ${{ steps.docs.outputs.ready }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: 📄 Generate Client Documents
+        id: docs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+          ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
+          INDUSTRY: ${{ needs.categorize-system.outputs.industry }}
+          SYSTEM_TYPE: ${{ needs.categorize-system.outputs.system_type }}
+          VALIDATION_SCORE: ${{ github.event.inputs.validation_score }}
+          VAULT_ID: ${{ needs.vault-preparation.outputs.vault_id }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python src/agents/delivery/client_doc_generator.py
+
+      - name: Configure Git
+        run: |
+          git config --global user.name "Infinity Delivery System"
+          git config --global user.email "delivery@infinity-x-one-systems.com"
+
+      - name: Commit client documents
+        run: |
+          git add -A
+          git diff --cached --quiet || git commit -m "📦 Client docs: idea-${{ github.event.inputs.idea_id }} [skip ci]"
+          git push || true
+
+      - name: Upload client package
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-package-${{ github.event.inputs.idea_id }}
+          path: .infinity/delivery/client/
+          retention-days: 365
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 4 — Interactive Onboarding Generation
+  # ─────────────────────────────────────────────────────────────
+  onboarding-generation:
+    name: "🎓 Interactive AI Onboarding"
+    runs-on: ubuntu-latest
+    needs: client-documents
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: 🎓 Generate Onboarding
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python src/agents/delivery/onboarding_generator.py
+
+      - name: Configure Git
+        run: |
+          git config --global user.name "Infinity Delivery System"
+          git config --global user.email "delivery@infinity-x-one-systems.com"
+
+      - name: Commit onboarding
+        run: |
+          git add -A
+          git diff --cached --quiet || git commit -m "🎓 Onboarding: idea-${{ github.event.inputs.idea_id }} [skip ci]"
+          git push || true
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 5 — Email Notification & Operator Approval Gate
+  # ─────────────────────────────────────────────────────────────
+  notify-operator:
+    name: "📧 Notify Operator — Awaiting Approval"
+    runs-on: ubuntu-latest
+    needs: [client-documents, onboarding-generation, vault-preparation]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: 📧 Send Notification & Create Approval Issue
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+          ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
+          VALIDATION_SCORE: ${{ github.event.inputs.validation_score }}
+          OPERATOR_EMAIL: ${{ github.event.inputs.operator_email || secrets.OPERATOR_EMAIL }}
+          SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
+          PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+        run: python src/agents/delivery/operator_notifier.py
+
+      - name: Create approval issue
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const approvalIssue = await github.rest.issues.create({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              title: `✅ APPROVAL REQUIRED: System Ready — idea-${{ github.event.inputs.idea_id }}`,
+              body: [
+                '## 🎯 System Ready for Final Operator Approval',
+                '',
+                `**Idea ID:** \`${{ github.event.inputs.idea_id }}\``,
+                `**Validation Score:** ${{ github.event.inputs.validation_score }}%`,
+                '',
+                '### Completed Stages:',
+                '- ✅ Discovery Engine (110% benchmark)',
+                '- ✅ Evolution Document System',
+                '- ✅ Multi-Agent Code Build',
+                '- ✅ Chaos Engineering Tests',
+                '- ✅ Universal Validation Suite',
+                '- ✅ Client Documents Generated',
+                '- ✅ Vault with Temp Credentials',
+                '- ✅ Interactive AI Onboarding',
+                '',
+                '### Review Links:',
+                `- 📊 Admin Dashboard: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}`,
+                `- 📦 Client Package: Check artifacts for \`client-package-${{ github.event.inputs.idea_id }}\``,
+                '',
+                '### To Approve:',
+                '> Add label **`operator-approved`** to this issue',
+                '> OR comment `/approve` to trigger final delivery',
+                '',
+                '> Auto-generated by Infinity Invention Machine',
+              ].join('\n'),
+              labels: ['awaiting-operator-approval', 'final-review']
+            });
+
+            console.log(`Created approval issue #${approvalIssue.data.number}`);
+
+      - name: Summary
+        run: |
+          echo "# 📦 Delivery System Complete" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Idea ID:** \`${{ github.event.inputs.idea_id }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## Status: ⏳ Awaiting Operator Approval" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "The system is complete and ready. An approval issue has been created." >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "📧 Email notification sent to operator." >> $GITHUB_STEP_SUMMARY

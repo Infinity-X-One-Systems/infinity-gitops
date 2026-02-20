@@ -1,0 +1,43 @@
+{
+  "version": "2.0.0",
+  "configurations": [
+    {
+      "name": "Infinity Invention Machine — Local Dev",
+      "type": "python",
+      "request": "launch",
+      "program": "${file}",
+      "console": "integratedTerminal",
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}",
+        "GITHUB_TOKEN": "${env:GITHUB_TOKEN}",
+        "OPENAI_API_KEY": "${env:OPENAI_API_KEY}",
+        "ANTHROPIC_API_KEY": "${env:ANTHROPIC_API_KEY}"
+      }
+    },
+    {
+      "name": "Run Vision Cortex",
+      "type": "python",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/agents/discovery/vision_cortex.py",
+      "console": "integratedTerminal",
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}",
+        "IDEA_ID": "test-001",
+        "COMMAND_TEXT": "Build a SaaS platform for real estate agents",
+        "CATEGORY": "proptech"
+      }
+    },
+    {
+      "name": "Run Command Parser",
+      "type": "python",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/agents/control_plane/command_parser.py",
+      "console": "integratedTerminal",
+      "env": {
+        "PYTHONPATH": "${workspaceFolder}",
+        "EVENT_NAME": "workflow_dispatch",
+        "DISPATCH_COMMAND": "Build me an AI legal document review platform"
+      }
+    }
+  ]
+}

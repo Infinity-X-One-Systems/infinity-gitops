@@ -1,0 +1,372 @@
+name: "🔬 01 · Discovery Engine — Autonomous 24/7 Invention System"
+
+# ============================================================
+# The Infinity Discovery Engine runs 24/7 as a passive asyncio
+# shadow system. It ingests commands from the control plane,
+# deploys a team of invention, validation, documentation and
+# idea agents, recursively researches until hitting 110% bench-
+# marks, then hands off to the Evolution Document System.
+# ============================================================
+on:
+  schedule:
+    # Every 30 minutes — continuous discovery
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+    inputs:
+      idea_id:
+        description: "Idea ID from control plane"
+        required: false
+        type: string
+      issue_number:
+        description: "Control plane issue number"
+        required: false
+        type: string
+      command_text:
+        description: "Raw idea/command text"
+        required: false
+        type: string
+      category:
+        description: "Industry category"
+        required: false
+        default: "saas"
+        type: string
+      priority:
+        description: "Priority"
+        required: false
+        default: "medium"
+        type: string
+      phase:
+        description: "Discovery phase to execute"
+        required: false
+        default: "full"
+        type: choice
+        options: [full, research, invent, validate, simulate, predict, document, handoff]
+  repository_dispatch:
+    types: [discovery-trigger, discovery-iterate]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: discovery-engine-${{ github.event.inputs.idea_id || 'scheduled' }}
+  cancel-in-progress: false
+
+jobs:
+  # ─────────────────────────────────────────────────────────────
+  # JOB 1 — Vision Cortex & Seed List Research
+  # ─────────────────────────────────────────────────────────────
+  vision-cortex-research:
+    name: "👁️ Vision Cortex — Deep Web Research"
+    runs-on: ubuntu-latest
+    outputs:
+      research_complete: ${{ steps.research.outputs.complete }}
+      research_artifact: ${{ steps.research.outputs.artifact_name }}
+      discovery_score: ${{ steps.research.outputs.discovery_score }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          playwright install chromium --with-deps
+
+      - name: 👁️ Run Vision Cortex Research
+        id: research
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id || 'scheduled' }}
+          ISSUE_NUMBER: ${{ github.event.inputs.issue_number || '' }}
+          COMMAND_TEXT: ${{ github.event.inputs.command_text || 'scheduled-discovery-cycle' }}
+          CATEGORY: ${{ github.event.inputs.category || 'saas' }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python src/agents/discovery/vision_cortex.py
+
+      - name: Upload research artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: discovery-research-${{ github.run_id }}
+          path: |
+            .infinity/discovery/
+            .infinity/research/
+          retention-days: 30
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 2 — Invention Agent Team
+  # ─────────────────────────────────────────────────────────────
+  invention-agents:
+    name: "🧪 Invention Agent Team"
+    runs-on: ubuntu-latest
+    needs: vision-cortex-research
+    if: needs.vision-cortex-research.outputs.research_complete == 'true'
+    outputs:
+      invention_complete: ${{ steps.invent.outputs.complete }}
+      invention_score: ${{ steps.invent.outputs.score }}
+      ideas_generated: ${{ steps.invent.outputs.ideas_count }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download research artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: discovery-research-${{ github.run_id }}
+          path: .infinity/
+        continue-on-error: true
+
+      - name: 🧪 Run Invention Agents
+        id: invent
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id || 'scheduled' }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python src/agents/discovery/invention_agent.py
+
+      - name: Upload invention artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: discovery-invention-${{ github.run_id }}
+          path: .infinity/invention/
+          retention-days: 30
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 3 — Validation & Simulation Agents
+  # ─────────────────────────────────────────────────────────────
+  validation-simulation:
+    name: "📊 Validation & Simulation Agents"
+    runs-on: ubuntu-latest
+    needs: invention-agents
+    outputs:
+      validation_score: ${{ steps.validate.outputs.score }}
+      simulation_passed: ${{ steps.validate.outputs.passed }}
+      financial_score: ${{ steps.validate.outputs.financial_score }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download invention artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: discovery-invention-${{ github.run_id }}
+          path: .infinity/invention/
+        continue-on-error: true
+
+      - name: 📊 Run Validation & Simulation
+        id: validate
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id || 'scheduled' }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python src/agents/discovery/validation_simulation_agent.py
+
+      - name: Upload simulation results
+        uses: actions/upload-artifact@v4
+        with:
+          name: discovery-simulation-${{ github.run_id }}
+          path: .infinity/simulation/
+          retention-days: 30
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 4 — Recursive Iteration Until 110% Benchmark
+  # ─────────────────────────────────────────────────────────────
+  recursive-iteration:
+    name: "🔄 Recursive Iteration — 110% Benchmark"
+    runs-on: ubuntu-latest
+    needs: validation-simulation
+    outputs:
+      benchmark_reached: ${{ steps.iterate.outputs.benchmark_reached }}
+      final_score: ${{ steps.iterate.outputs.final_score }}
+      iteration_count: ${{ steps.iterate.outputs.iteration_count }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download all discovery artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: discovery-*-${{ github.run_id }}
+          path: .infinity/
+          merge-multiple: true
+        continue-on-error: true
+
+      - name: 🔄 Run Recursive Iteration Engine
+        id: iterate
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id || 'scheduled' }}
+          VALIDATION_SCORE: ${{ needs.validation-simulation.outputs.validation_score }}
+          SIMULATION_PASSED: ${{ needs.validation-simulation.outputs.simulation_passed }}
+          TARGET_BENCHMARK: "110"
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python src/agents/discovery/recursive_iterator.py
+
+      - name: Upload final discovery package
+        uses: actions/upload-artifact@v4
+        with:
+          name: discovery-final-${{ github.event.inputs.idea_id || github.run_id }}
+          path: .infinity/final/
+          retention-days: 90
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 5 — Document Generation & Control Plane Update
+  # ─────────────────────────────────────────────────────────────
+  document-and-handoff:
+    name: "📄 Document Generation & Pipeline Handoff"
+    runs-on: ubuntu-latest
+    needs: [vision-cortex-research, invention-agents, validation-simulation, recursive-iteration]
+    if: always() && needs.recursive-iteration.outputs.benchmark_reached == 'true'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download final discovery package
+        uses: actions/download-artifact@v4
+        with:
+          name: discovery-final-${{ github.event.inputs.idea_id || github.run_id }}
+          path: .infinity/final/
+        continue-on-error: true
+
+      - name: Configure Git
+        run: |
+          git config --global user.name "Infinity Invention Machine"
+          git config --global user.email "infinity-machine@infinity-x-one-systems.com"
+
+      - name: 📄 Generate Enterprise Documents
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id || 'scheduled' }}
+          ISSUE_NUMBER: ${{ github.event.inputs.issue_number || '' }}
+          FINAL_SCORE: ${{ needs.recursive-iteration.outputs.final_score }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python src/agents/discovery/document_generator.py
+
+      - name: Trigger Evolution Docs workflow
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: '02-evolution-docs.yml',
+              ref: 'main',
+              inputs: {
+                idea_id: '${{ github.event.inputs.idea_id || github.run_id }}',
+                issue_number: '${{ github.event.inputs.issue_number || "" }}',
+                discovery_score: '${{ needs.recursive-iteration.outputs.final_score }}'
+              }
+            });
+
+      - name: Update control plane issue
+        if: github.event.inputs.issue_number != ''
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const issueNumber = parseInt('${{ github.event.inputs.issue_number }}');
+            if (!issueNumber) return;
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issueNumber,
+              body: [
+                '## 🔬 Discovery Engine Complete',
+                '',
+                '| Metric | Score |',
+                '|--------|-------|',
+                `| Final Score | **${{ needs.recursive-iteration.outputs.final_score }}%** |`,
+                `| Iterations | ${{ needs.recursive-iteration.outputs.iteration_count }} |`,
+                `| Vision Cortex | ${{ needs.vision-cortex-research.outputs.discovery_score }}% |`,
+                `| Validation | ${{ needs.validation-simulation.outputs.validation_score }}% |`,
+                `| Financial | ${{ needs.validation-simulation.outputs.financial_score }}% |`,
+                '',
+                '### ✅ Benchmark 110% REACHED',
+                '### 📄 Evolution Document System — Generating...',
+                '### ⚙️ Multi-Agent Code Team — Queued',
+              ].join('\n')
+            });
+
+            await github.rest.issues.removeLabel({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issueNumber,
+              name: 'discovery-pending'
+            }).catch(() => {});
+
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issueNumber,
+              labels: ['discovery-complete', 'evolution-docs-pending']
+            }).catch(() => {});
+
+      - name: Discovery Summary
+        run: |
+          echo "# 🔬 Discovery Engine Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Phase | Result |" >> $GITHUB_STEP_SUMMARY
+          echo "|-------|--------|" >> $GITHUB_STEP_SUMMARY
+          echo "| Vision Cortex | ${{ needs.vision-cortex-research.result }} (${{ needs.vision-cortex-research.outputs.discovery_score }}%) |" >> $GITHUB_STEP_SUMMARY
+          echo "| Invention Agents | ${{ needs.invention-agents.result }} (${{ needs.invention-agents.outputs.ideas_generated }} ideas) |" >> $GITHUB_STEP_SUMMARY
+          echo "| Validation/Simulation | ${{ needs.validation-simulation.result }} (score: ${{ needs.validation-simulation.outputs.validation_score }}%) |" >> $GITHUB_STEP_SUMMARY
+          echo "| Recursive Iteration | ${{ needs.recursive-iteration.result }} (${{ needs.recursive-iteration.outputs.iteration_count }} iterations) |" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## 🏆 Final Score: **${{ needs.recursive-iteration.outputs.final_score }}%**" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "> Idea ID: \`${{ github.event.inputs.idea_id || github.run_id }}\`" >> $GITHUB_STEP_SUMMARY

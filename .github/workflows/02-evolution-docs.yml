@@ -1,0 +1,261 @@
+name: "📚 02 · Evolution Document System — Interactive Docs Generation"
+
+# ============================================================
+# Generates the complete Evolution Document System:
+# - Interactive README, TODO, Folder Tree, Calendar
+# - Blueprint, Checklist, Roadmap
+# - Project Board, Financial Predictions
+# - Simulation Results, TAP Protocol Validation Docs
+# - Dev Team multi-agent build briefing
+# All documents are interactive, evolving, and GitHub Pages ready.
+# ============================================================
+on:
+  workflow_dispatch:
+    inputs:
+      idea_id:
+        description: "Idea ID from discovery engine"
+        required: true
+        type: string
+      issue_number:
+        description: "Control plane issue number"
+        required: false
+        type: string
+      discovery_score:
+        description: "Discovery engine final score"
+        required: false
+        default: "110"
+        type: string
+  repository_dispatch:
+    types: [evolution-docs-trigger]
+
+permissions:
+  contents: write
+  issues: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: evolution-docs-${{ github.event.inputs.idea_id }}
+  cancel-in-progress: false
+
+jobs:
+  # ─────────────────────────────────────────────────────────────
+  # JOB 1 — Generate Full Evolution Document Suite
+  # ─────────────────────────────────────────────────────────────
+  generate-evolution-docs:
+    name: "📚 Generate Evolution Document Suite"
+    runs-on: ubuntu-latest
+    outputs:
+      docs_path: ${{ steps.gen-docs.outputs.docs_path }}
+      repo_name: ${{ steps.gen-docs.outputs.repo_name }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download discovery artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: discovery-final-${{ github.event.inputs.idea_id }}
+          path: .infinity/final/
+        continue-on-error: true
+
+      - name: 📚 Generate Evolution Documents
+        id: gen-docs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+          ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
+          DISCOVERY_SCORE: ${{ github.event.inputs.discovery_score }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ORG_NAME: ${{ github.repository_owner }}
+        run: python src/agents/discovery/evolution_doc_generator.py
+
+      - name: Configure Git
+        run: |
+          git config --global user.name "Infinity Invention Machine"
+          git config --global user.email "infinity-machine@infinity-x-one-systems.com"
+
+      - name: Commit evolution docs
+        run: |
+          git add -A
+          git diff --cached --quiet || git commit -m "📚 Evolution docs: idea-${{ github.event.inputs.idea_id }} [skip ci]"
+          git push || true
+
+      - name: Upload evolution docs
+        uses: actions/upload-artifact@v4
+        with:
+          name: evolution-docs-${{ github.event.inputs.idea_id }}
+          path: .infinity/evolution/
+          retention-days: 90
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 2 — Generate Interactive Blueprint & Roadmap
+  # ─────────────────────────────────────────────────────────────
+  generate-blueprint-roadmap:
+    name: "🗺️ Blueprint, Checklist & Roadmap"
+    runs-on: ubuntu-latest
+    needs: generate-evolution-docs
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download evolution docs
+        uses: actions/download-artifact@v4
+        with:
+          name: evolution-docs-${{ github.event.inputs.idea_id }}
+          path: .infinity/evolution/
+        continue-on-error: true
+
+      - name: 🗺️ Generate Blueprint & Roadmap
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+          ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python src/agents/discovery/blueprint_generator.py
+
+      - name: Configure Git
+        run: |
+          git config --global user.name "Infinity Invention Machine"
+          git config --global user.email "infinity-machine@infinity-x-one-systems.com"
+
+      - name: Commit blueprint
+        run: |
+          git add -A
+          git diff --cached --quiet || git commit -m "🗺️ Blueprint & roadmap: idea-${{ github.event.inputs.idea_id }} [skip ci]"
+          git push || true
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 3 — Update GitHub Projects Board with Evolution Items
+  # ─────────────────────────────────────────────────────────────
+  update-projects-board:
+    name: "📋 Update Projects Board"
+    runs-on: ubuntu-latest
+    needs: [generate-evolution-docs, generate-blueprint-roadmap]
+
+    steps:
+      - name: Update Projects board and create sub-issues
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            const issueNumber = parseInt('${{ github.event.inputs.issue_number }}') || 0;
+            if (!issueNumber) {
+              console.log('No issue number provided, skipping Projects board update');
+              return;
+            }
+
+            // Create sub-issues for dev team work items
+            const subIssues = [
+              { title: '🏗️ [BUILD] Frontend Implementation', labels: ['build-task', 'frontend'] },
+              { title: '⚙️ [BUILD] Backend Implementation', labels: ['build-task', 'backend'] },
+              { title: '🔒 [BUILD] Security & TAP Protocol Integration', labels: ['build-task', 'security'] },
+              { title: '✅ [TEST] Chaos Engineering & Validation', labels: ['test-task', 'chaos-engineering'] },
+              { title: '🚀 [DEPLOY] CI/CD Pipeline & Infrastructure', labels: ['deploy-task', 'infrastructure'] },
+              { title: '📖 [DOCS] Client Documentation & Onboarding', labels: ['docs-task', 'client-delivery'] },
+            ];
+
+            for (const sub of subIssues) {
+              try {
+                const created = await github.rest.issues.create({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  title: `${sub.title} [idea-${{ github.event.inputs.idea_id }}]`,
+                  body: `Sub-task for idea \`${{ github.event.inputs.idea_id }}\`\nParent issue: #${issueNumber}\n\nGenerated by Evolution Document System — ready for multi-agent code team.`,
+                  labels: sub.labels
+                });
+                console.log(`Created sub-issue #${created.data.number}: ${sub.title}`);
+              } catch(e) {
+                console.log(`Skipped ${sub.title}: ${e.message}`);
+              }
+            }
+
+            // Update parent issue
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issueNumber,
+              body: [
+                '## 📚 Evolution Document System Complete',
+                '',
+                '### Generated Documents:',
+                '- ✅ Interactive README with live status',
+                '- ✅ Blueprint & System Architecture',
+                '- ✅ Interactive Roadmap & Timeline',
+                '- ✅ Checklist & Milestone Tracker',
+                '- ✅ Financial Prediction Report',
+                '- ✅ Simulation Results Document',
+                '- ✅ TAP Protocol Validation Report',
+                '- ✅ Dev Team Build Briefing',
+                '- ✅ Sub-issues created for parallel development',
+                '',
+                '### ⚡ Next: Multi-Agent Code Team → Building...',
+              ].join('\n')
+            }).catch(console.error);
+
+            await github.rest.issues.removeLabel({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issueNumber,
+              name: 'evolution-docs-pending'
+            }).catch(() => {});
+
+            await github.rest.issues.addLabels({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: issueNumber,
+              labels: ['evolution-docs-complete', 'codegen-pending']
+            }).catch(() => {});
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 4 — Trigger Multi-Agent Code Team
+  # ─────────────────────────────────────────────────────────────
+  trigger-codegen:
+    name: "⚙️ Trigger Multi-Agent Code Team"
+    runs-on: ubuntu-latest
+    needs: update-projects-board
+
+    steps:
+      - name: Trigger codegen workflow
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: '03-multi-agent-codegen.yml',
+              ref: 'main',
+              inputs: {
+                idea_id: '${{ github.event.inputs.idea_id }}',
+                issue_number: '${{ github.event.inputs.issue_number || "" }}',
+                discovery_score: '${{ github.event.inputs.discovery_score }}'
+              }
+            });
+            console.log('✅ Multi-Agent Code Team triggered');
