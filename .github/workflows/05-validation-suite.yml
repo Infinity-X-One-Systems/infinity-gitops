@@ -233,7 +233,7 @@ jobs:
 
       - name: Trigger delivery if passed
         if: steps.verdict.outputs.passed == 'true'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
@@ -251,7 +251,7 @@ jobs:
 
       - name: Trigger auto-fix if failed
         if: steps.verdict.outputs.passed == 'false'
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
@@ -270,7 +270,7 @@ jobs:
 
       - name: Post validation summary
         if: github.event.inputs.issue_number != ''
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
