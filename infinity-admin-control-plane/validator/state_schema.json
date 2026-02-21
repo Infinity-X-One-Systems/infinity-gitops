@@ -1,0 +1,25 @@
+{
+  "version": "1.0.0",
+  "description": "State validation rules for IAGOF state machine",
+  "schema_version": "iagof-state-v1",
+  "required_fields": [
+    "version", "schema", "system", "pipeline_phase",
+    "state_machine", "benchmark", "health", "tap_compliance"
+  ],
+  "tap_compliance_required": {
+    "policy": true,
+    "authority": true,
+    "truth": true
+  },
+  "benchmark_minimum": 110.0,
+  "valid_phases": [
+    "IDLE", "COMMAND_INTAKE", "DISCOVERY", "EVOLUTION_DOCS",
+    "CODEGEN", "CHAOS_TEST", "VALIDATION", "AUTO_FIX",
+    "FIX_LOOP", "DELIVERY", "OPERATOR_APPROVAL", "COMPLETE"
+  ],
+  "doc_evolution_required": [
+    "README.md", "CHECKLIST.md", "ROADMAP.md", "BLUEPRINT.md",
+    "SIMULATION_REPORT.md", "FINANCIAL_PROJECTION.md",
+    "VALIDATION_REPORT.md", "deployment-manifest.yml"
+  ]
+}

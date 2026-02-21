@@ -1,0 +1,23 @@
+{
+  "api_version": "1.0.0",
+  "description": "Admin Control Plane dashboard API hooks for IAGOF",
+  "endpoints": {
+    "org_index": "infinity-admin-control-plane/github-sync/org_index.json",
+    "billing": "infinity-admin-control-plane/github-sync/billing_summary.json",
+    "state": "infinity-admin-control-plane/_STATE/state.json",
+    "reflection_events": "infinity-admin-control-plane/reflection/event_log.json",
+    "performance": "infinity-admin-control-plane/reflection/performance_metrics.json",
+    "risk": "infinity-admin-control-plane/reflection/risk_metrics.json",
+    "benchmarks": "infinity-admin-control-plane/reflection/benchmark_history.json",
+    "dashboard_feed": "docs/dashboard-data.json",
+    "genesis_manifest": "genesis_manifest.json"
+  },
+  "refresh_intervals": {
+    "org_index": "nightly",
+    "billing": "nightly",
+    "state": "on_change",
+    "reflection_events": "every_run",
+    "dashboard_feed": "every_15_minutes"
+  },
+  "last_updated": null
+}

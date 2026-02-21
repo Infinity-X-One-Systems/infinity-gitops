@@ -1,0 +1,28 @@
+{
+  "version": "1.0.0",
+  "org": "Infinity-X-One-Systems",
+  "description": "Evolving index of all repositories in the Infinity-X-One-Systems organization",
+  "last_synced": null,
+  "total_repos": 0,
+  "evolution_history": [],
+  "categories": {
+    "core": [],
+    "sandbox": [],
+    "discovery": [],
+    "industry": [],
+    "tools": [],
+    "templates": [],
+    "memory": [],
+    "archives": [],
+    "unknown": []
+  },
+  "doc_evolution_status": {
+    "description": "Tracks doc evolution completion across all repos",
+    "repos": {}
+  },
+  "sync_source": "infinity-admin-control-plane/github-sync/graphql_sync.py",
+  "feeds_into": [
+    "docs/dashboard-data.json",
+    "infinity-admin-control-plane/dashboard/api_hooks.json"
+  ]
+}

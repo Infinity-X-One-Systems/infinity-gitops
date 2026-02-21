@@ -1,0 +1,19 @@
+{
+  "records": [
+    {
+      "timestamp": "2026-02-21T02:16:51.851167+00:00",
+      "overall_score": 110.0,
+      "code_coverage": 95.0,
+      "chaos_pass": true,
+      "playwright_pass": true,
+      "doc_complete": false,
+      "simulation_complete": false,
+      "financial_model_present": false,
+      "memory_snapshot_written": false,
+      "vulnerabilities_high": 0,
+      "meets_110_threshold": true,
+      "idea_id": "test-001"
+    }
+  ],
+  "last_110_achieved": "2026-02-21T02:16:51.851167+00:00"
+}

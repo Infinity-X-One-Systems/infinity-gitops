@@ -1,0 +1,101 @@
+[
+  {
+    "event_id": "7d0078f3-d8f",
+    "event_type": "workflow_start",
+    "timestamp": "2026-02-21T02:16:51.850018+00:00",
+    "workflow": "test-workflow",
+    "idea_id": "test-001",
+    "phase": "",
+    "status": "running",
+    "score": 0.0,
+    "duration_seconds": 0.0,
+    "provider": "",
+    "details": {},
+    "error": ""
+  },
+  {
+    "event_id": "26fc3d92-d0e",
+    "event_type": "workflow_complete",
+    "timestamp": "2026-02-21T02:16:51.850309+00:00",
+    "workflow": "test-workflow",
+    "idea_id": "test-001",
+    "phase": "",
+    "status": "success",
+    "score": 95.0,
+    "duration_seconds": 12.5,
+    "provider": "",
+    "details": {},
+    "error": ""
+  },
+  {
+    "event_id": "1ea5a742-210",
+    "event_type": "state_transition",
+    "timestamp": "2026-02-21T02:16:51.850824+00:00",
+    "workflow": "",
+    "idea_id": "test-001",
+    "phase": "CODEGEN \u2192 VALIDATION",
+    "status": "success",
+    "score": 0.0,
+    "duration_seconds": 0.0,
+    "provider": "",
+    "details": {
+      "from": "CODEGEN",
+      "to": "VALIDATION"
+    },
+    "error": ""
+  },
+  {
+    "event_id": "acbd883d-daa",
+    "event_type": "benchmark_record",
+    "timestamp": "2026-02-21T02:16:51.851469+00:00",
+    "workflow": "",
+    "idea_id": "test-001",
+    "phase": "",
+    "status": "pass",
+    "score": 110.0,
+    "duration_seconds": 0.0,
+    "provider": "",
+    "details": {},
+    "error": ""
+  },
+  {
+    "event_id": "9ce8ab48-06d",
+    "event_type": "rehydration",
+    "timestamp": "2026-02-21T02:16:51.852110+00:00",
+    "workflow": "",
+    "idea_id": "",
+    "phase": "",
+    "status": "success",
+    "score": 0.0,
+    "duration_seconds": 0.0,
+    "provider": "",
+    "details": {
+      "state_keys": [
+        "rehydrated_at",
+        "source",
+        "performance",
+        "risk",
+        "fix_iterations",
+        "last_events",
+        "benchmark_summary"
+      ]
+    },
+    "error": ""
+  },
+  {
+    "event_id": "eb31162a-10f",
+    "event_type": "memory_sync",
+    "timestamp": "2026-02-21T02:16:51.853447+00:00",
+    "workflow": "",
+    "idea_id": "",
+    "phase": "",
+    "status": "success",
+    "score": 0.0,
+    "duration_seconds": 0.0,
+    "provider": "",
+    "details": {
+      "snapshot": "infinity-core-memory/reflections/reflection_snapshot_20260221T021651.json"
+    },
+    "error": ""
+  }
+]

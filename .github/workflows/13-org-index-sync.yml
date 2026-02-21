@@ -1,0 +1,120 @@
+name: "🗂️ 13 · Org Index Sync — GraphQL Org-Wide Repository Sync"
+
+# ============================================================
+# Nightly org-wide sync:
+# - Indexes all repos in Infinity-X-One-Systems via GraphQL
+# - Categorises each repo (core/sandbox/discovery/etc.)
+# - Updates billing summary and optimisation recommendations
+# - Feeds Admin Control Plane dashboard
+# - Updates docs/dashboard-data.json for GitHub Pages
+# ============================================================
+on:
+  schedule:
+    # 03:00 UTC nightly
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (no commit)"
+        required: false
+        default: "false"
+        type: boolean
+  repository_dispatch:
+    types:
+      - org-sync
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: org-index-sync
+  cancel-in-progress: false
+
+jobs:
+  # ─────────────────────────────────────────────────────────────
+  # JOB 1 — Run Org GraphQL Sync
+  # ─────────────────────────────────────────────────────────────
+  org-sync:
+    name: "🗂️ GraphQL Org Index Sync"
+    runs-on: ubuntu-latest
+    outputs:
+      repos_synced: ${{ steps.sync.outputs.repos_synced }}
+      billing_alert: ${{ steps.sync.outputs.billing_alert }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install --quiet requests
+
+      - name: Run org sync
+        id: sync
+        run: |
+          python - <<'EOF'
+          import json, sys, os
+          sys.path.insert(0, ".")
+          from src.agents.github_sync import OrgSyncEngine
+
+          engine = OrgSyncEngine()
+          summary = engine.run_full_sync()
+
+          print(json.dumps(summary, indent=2, default=str))
+
+          gho = os.environ.get("GITHUB_OUTPUT", "")
+          if gho:
+              billing = summary.get("billing_summary", {})
+              paid = billing.get("total_paid_minutes_used", 0)
+              with open(gho, "a") as f:
+                  f.write(f"repos_synced={summary.get('repos_synced', 0)}\n")
+                  f.write(f"billing_alert={'true' if paid > 0 else 'false'}\n")
+          EOF
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_OUTPUT: ${{ env.GITHUB_OUTPUT }}
+
+      - name: Log org sync event
+        run: |
+          python - <<'EOF'
+          import sys
+          sys.path.insert(0, ".")
+          from src.agents.reflection import ReflectionEngine, ReflectionEvent, EventType
+          engine = ReflectionEngine()
+          engine.log_event(ReflectionEvent(
+              event_type=EventType.ORG_SYNC,
+              workflow="13-org-index-sync",
+              status="success",
+              details={"repos_synced": "${{ steps.sync.outputs.repos_synced }}"},
+          ))
+          EOF
+
+      - name: Commit org index artifacts
+        if: ${{ github.event.inputs.dry_run != 'true' }}
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "chore(org-sync): nightly org index update [skip ci]"
+          file_pattern: |
+            infinity-admin-control-plane/github-sync/**
+            docs/dashboard-data.json
+            infinity-admin-control-plane/reflection/event_log.json
+
+      - name: Write step summary
+        if: always()
+        run: |
+          echo "# 🗂️ Org Index Sync" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Repos Synced:** ${{ steps.sync.outputs.repos_synced }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Billing Alert:** ${{ steps.sync.outputs.billing_alert }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Time:** $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Outputs:**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- \`infinity-admin-control-plane/github-sync/org_index.json\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- \`infinity-admin-control-plane/github-sync/billing_summary.json\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- \`docs/dashboard-data.json\`" >> "$GITHUB_STEP_SUMMARY"

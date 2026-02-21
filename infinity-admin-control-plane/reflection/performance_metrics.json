@@ -1,0 +1,13 @@
+{
+  "workflows": {
+    "test-workflow": {
+      "runs": 1,
+      "successes": 1,
+      "failures": 0,
+      "avg_score": 95.0,
+      "avg_duration": 12.5
+    }
+  },
+  "agents": {},
+  "last_updated": "2026-02-21T02:16:51.850636+00:00"
+}

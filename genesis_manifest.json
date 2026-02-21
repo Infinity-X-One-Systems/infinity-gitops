@@ -1,9 +1,9 @@
 {
-  "version": "2.0.0",
-  "system": "Infinity Invention Machine",
-  "epoch": 1,
+  "version": "3.0.0",
+  "system": "Infinity Autonomous GitHub Operations Fabric (IAGOF)",
+  "epoch": 2,
   "status": "active",
-  "description": "End-to-end autonomous invention, build, validate, and deliver machine — infinity-gitops",
+  "description": "Sovereign GitHub-native Autonomous Operations Fabric — Infinity-X-One-Systems",
   "philosophy": "Zero Human Hands — Autonomous Recursive Self-Improvement — TAP Protocol First",
   "tap_protocol": {
     "policy": true,
@@ -46,6 +46,17 @@
     "operator_approval",
     "client_delivery"
   ],
+  "iagof_components": {
+    "reflection_engine": "src/agents/reflection/reflection_engine.py",
+    "ai_router": "src/agents/ai_router/ai_router.py",
+    "graphql_sync": "src/agents/github_sync/graphql_sync.py",
+    "memory_sync": "infinity-admin-control-plane/memory-sync/memory_sync.py",
+    "state": "infinity-admin-control-plane/_STATE/state.json",
+    "system_prompt": "infinity-admin-control-plane/prompts/infinity_system_prompt.md",
+    "copilot_instructions": ".github/copilot-instructions.md",
+    "orchestrator_config": "infinity-admin-control-plane/orchestrator/config.json",
+    "core_memory": "infinity-core-memory/"
+  },
   "workflows": {
     "00-command-intake": { "trigger": "issue/dispatch/repository_dispatch", "schedule": null },
     "01-discovery-engine": { "trigger": "dispatch + schedule", "schedule": "*/30 * * * *" },
@@ -57,7 +68,10 @@
     "07-delivery-system": { "trigger": "dispatch (on validation pass)", "schedule": null },
     "08-admin-control-plane": { "trigger": "push/schedule/issues", "schedule": "*/15 * * * *" },
     "09-auto-merge": { "trigger": "pull_request/schedule", "schedule": "0 * * * *" },
-    "10-continuous-monitor": { "trigger": "schedule", "schedule": "*/5 * * * *" }
+    "10-continuous-monitor": { "trigger": "schedule", "schedule": "*/5 * * * *" },
+    "11-reflection-sync": { "trigger": "schedule + dispatch", "schedule": "0 2 * * *" },
+    "12-memory-rehydration": { "trigger": "dispatch + repository_dispatch", "schedule": null },
+    "13-org-index-sync": { "trigger": "schedule + dispatch", "schedule": "0 3 * * *" }
   },
   "infrastructure": {
     "cloudflare": {

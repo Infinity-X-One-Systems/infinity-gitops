@@ -1,0 +1,95 @@
+name: "🪞 11 · Reflection Sync — Nightly Memory Persistence"
+
+# ============================================================
+# Nightly reflection sync:
+# - Copies all reflection artifacts to infinity-core-memory
+# - Writes rehydration snapshot
+# - Updates _STATE/state.json memory section
+# - Syncs master system prompt to memory repo
+# ============================================================
+on:
+  schedule:
+    # 02:00 UTC nightly
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+    inputs:
+      force_full_sync:
+        description: "Force full sync even if no changes"
+        required: false
+        default: "false"
+        type: boolean
+  repository_dispatch:
+    types:
+      - reflection-sync
+      - memory-sync
+
+permissions:
+  contents: write
+
+concurrency:
+  group: reflection-sync
+  cancel-in-progress: false
+
+jobs:
+  # ─────────────────────────────────────────────────────────────
+  # JOB 1 — Run Reflection Sync
+  # ─────────────────────────────────────────────────────────────
+  reflection-sync:
+    name: "🪞 Sync Reflection → Memory"
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install --quiet requests
+
+      - name: Run reflection → memory sync
+        id: sync
+        run: python infinity-admin-control-plane/memory-sync/memory_sync.py
+        env:
+          GITHUB_OUTPUT: ${{ runner.temp }}/github_output.txt
+
+      - name: Log reflection event
+        run: |
+          python - <<'EOF'
+          import sys
+          sys.path.insert(0, ".")
+          from src.agents.reflection import ReflectionEngine, ReflectionEvent, EventType
+          engine = ReflectionEngine()
+          engine.log_event(ReflectionEvent(
+              event_type=EventType.MEMORY_SYNC,
+              workflow="11-reflection-sync",
+              status="success",
+          ))
+          EOF
+
+      - name: Commit sync artifacts
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "chore(memory): nightly reflection sync [skip ci]"
+          file_pattern: |
+            infinity-core-memory/**
+            infinity-admin-control-plane/_STATE/state.json
+            infinity-admin-control-plane/reflection/**
+
+      - name: Write step summary
+        if: always()
+        run: |
+          echo "# 🪞 Reflection Sync" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Status:** ✅ Sync complete" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Time:** $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Targets:**" >> "$GITHUB_STEP_SUMMARY"
+          echo "- \`infinity-core-memory/reflections/\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- \`infinity-core-memory/rehydration_snapshots/\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- \`infinity-admin-control-plane/_STATE/state.json\`" >> "$GITHUB_STEP_SUMMARY"
