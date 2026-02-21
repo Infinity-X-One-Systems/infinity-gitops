@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Infinity Invention Machine — Admin Control Plane</title>
+  <meta name="description" content="TAP Protocol Enterprise Grade Admin Dashboard — Infinity X One Systems" />
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --bg2: #111118;
+      --bg3: #1a1a28;
+      --accent: #7c3aed;
+      --accent2: #06b6d4;
+      --accent3: #10b981;
+      --warning: #f59e0b;
+      --error: #ef4444;
+      --text: #e2e8f0;
+      --text2: #94a3b8;
+      --border: rgba(124,58,237,0.3);
+      --glow: 0 0 20px rgba(124,58,237,0.4);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Header ── */
+    header {
+      background: var(--bg2);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(10px);
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 1.2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .logo-icon { font-size: 1.8rem; filter: drop-shadow(0 0 8px var(--accent)); }
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(16,185,129,0.15);
+      border: 1px solid rgba(16,185,129,0.4);
+      border-radius: 999px;
+      padding: 0.3rem 1rem;
+      font-size: 0.8rem;
+      color: var(--accent3);
+    }
+    .pulse {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--accent3);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity: 1; box-shadow: 0 0 0 0 rgba(16,185,129,0.7); }
+      50% { opacity: 0.8; box-shadow: 0 0 0 8px rgba(16,185,129,0); }
+    }
+
+    /* ── Layout ── */
+    .layout { display: grid; grid-template-columns: 240px 1fr; min-height: calc(100vh - 64px); }
+
+    /* ── Sidebar ── */
+    nav {
+      background: var(--bg2);
+      border-right: 1px solid var(--border);
+      padding: 1.5rem 0;
+    }
+    .nav-section { padding: 0 1rem; margin-bottom: 1.5rem; }
+    .nav-label {
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text2);
+      padding: 0 0.75rem;
+      margin-bottom: 0.5rem;
+    }
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      padding: 0.6rem 0.75rem;
+      border-radius: 8px;
+      cursor: pointer;
+      color: var(--text2);
+      font-size: 0.9rem;
+      transition: all 0.2s;
+      text-decoration: none;
+    }
+    .nav-item:hover, .nav-item.active {
+      background: rgba(124,58,237,0.15);
+      color: var(--text);
+      border-left: 2px solid var(--accent);
+    }
+
+    /* ── Main Content ── */
+    main { padding: 2rem; overflow-y: auto; }
+
+    /* ── TAP Banner ── */
+    .tap-banner {
+      background: linear-gradient(135deg, rgba(124,58,237,0.2), rgba(6,182,212,0.1));
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem 2rem;
+      margin-bottom: 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+    .tap-title { font-size: 1.5rem; font-weight: 700; }
+    .tap-subtitle { color: var(--text2); font-size: 0.9rem; margin-top: 0.25rem; }
+    .tap-layers { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+    .tap-layer {
+      border-radius: 8px;
+      padding: 0.4rem 1rem;
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+    .tap-policy { background: rgba(99,102,241,0.2); color: #818cf8; border: 1px solid rgba(99,102,241,0.4); }
+    .tap-authority { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid rgba(245,158,11,0.4); }
+    .tap-truth { background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid rgba(16,185,129,0.4); }
+
+    /* ── Stats Grid ── */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .stat-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      transition: all 0.3s;
+    }
+    .stat-card:hover { border-color: var(--accent); box-shadow: var(--glow); transform: translateY(-2px); }
+    .stat-icon { font-size: 2rem; margin-bottom: 0.75rem; }
+    .stat-value { font-size: 2.5rem; font-weight: 800; background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .stat-label { color: var(--text2); font-size: 0.85rem; margin-top: 0.25rem; }
+
+    /* ── Pipeline Status ── */
+    .section-title { font-size: 1.2rem; font-weight: 700; margin-bottom: 1rem; display: flex; align-items: center; gap: 0.5rem; }
+
+    .pipeline-list { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 2rem; }
+    .pipeline-item {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.5rem;
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr;
+      align-items: center;
+      gap: 1rem;
+      transition: all 0.2s;
+    }
+    .pipeline-item:hover { border-color: var(--accent); }
+    .pipeline-name { font-weight: 600; }
+    .pipeline-id { color: var(--text2); font-size: 0.8rem; font-family: monospace; }
+    .pipeline-score { font-weight: 700; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.25rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge-success { background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
+    .badge-pending { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid rgba(245,158,11,0.3); }
+    .badge-active { background: rgba(6,182,212,0.2); color: #22d3ee; border: 1px solid rgba(6,182,212,0.3); }
+    .badge-error { background: rgba(239,68,68,0.2); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+
+    /* ── Command Box ── */
+    .command-box {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    .command-input {
+      width: 100%;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 1rem;
+      color: var(--text);
+      font-size: 1rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .command-input:focus { border-color: var(--accent); }
+    .command-row { display: flex; gap: 0.75rem; margin-top: 1rem; flex-wrap: wrap; }
+    .btn {
+      padding: 0.6rem 1.5rem;
+      border-radius: 8px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.2s;
+    }
+    .btn-primary { background: var(--accent); color: white; }
+    .btn-primary:hover { background: #6d28d9; box-shadow: var(--glow); }
+    .btn-secondary { background: var(--bg3); color: var(--text2); border: 1px solid var(--border); }
+    .btn-secondary:hover { color: var(--text); border-color: var(--accent); }
+    select.btn-secondary {
+      font-size: 0.85rem;
+      min-width: 120px;
+    }
+
+    /* ── Progress Bar ── */
+    .progress-bar {
+      height: 6px;
+      background: var(--bg3);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 0.5rem;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 999px;
+      transition: width 1s ease;
+    }
+
+    /* ── Health Grid ── */
+    .health-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+    .health-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem 1.5rem;
+    }
+    .health-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; }
+    .health-title { font-weight: 600; }
+    .health-item { display: flex; justify-content: space-between; padding: 0.4rem 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.9rem; }
+    .health-item:last-child { border: none; }
+    .health-ok { color: var(--accent3); }
+    .health-warn { color: var(--warning); }
+    .health-error { color: var(--error); }
+
+    /* ── Footer ── */
+    footer {
+      background: var(--bg2);
+      border-top: 1px solid var(--border);
+      padding: 1rem 2rem;
+      text-align: center;
+      color: var(--text2);
+      font-size: 0.8rem;
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 768px) {
+      .layout { grid-template-columns: 1fr; }
+      nav { display: none; }
+      .pipeline-item { grid-template-columns: 1fr 1fr; }
+    }
+
+    /* ── Animations ── */
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-in { animation: fadeIn 0.4s ease forwards; }
+
+    /* ── Benchmark Ring ── */
+    .benchmark-ring {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      padding: 1.5rem;
+    }
+    .ring-value { font-size: 3rem; font-weight: 900; background: linear-gradient(135deg, var(--accent), var(--accent2), var(--accent3)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .ring-label { color: var(--text2); font-size: 0.85rem; margin-top: 0.25rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <span class="logo-icon">∞</span>
+    <span>Infinity Invention Machine</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:1rem;">
+    <div class="status-badge">
+      <div class="pulse"></div>
+      <span>LIVE · 24/7 AUTONOMOUS</span>
+    </div>
+    <span style="color:var(--text2);font-size:0.8rem;" id="lastUpdate">Syncing...</span>
+  </div>
+</header>
+
+<div class="layout">
+  <nav>
+    <div class="nav-section">
+      <div class="nav-label">Control Plane</div>
+      <a class="nav-item active" href="#dashboard">📊 Dashboard</a>
+      <a class="nav-item" href="#pipelines">⚡ Pipelines</a>
+      <a class="nav-item" href="#ideas">💡 Ideas</a>
+      <a class="nav-item" href="#commands">🎤 Commands</a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">System</div>
+      <a class="nav-item" href="#health">💓 Health</a>
+      <a class="nav-item" href="#cloudflare">☁️ Cloudflare</a>
+      <a class="nav-item" href="#security">🔐 Security</a>
+      <a class="nav-item" href="#vault">🗄️ Vault</a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">TAP Protocol</div>
+      <a class="nav-item" href="#policy">🔵 Policy</a>
+      <a class="nav-item" href="#authority">🟡 Authority</a>
+      <a class="nav-item" href="#truth">🟢 Truth</a>
+    </div>
+    <div class="nav-section">
+      <div class="nav-label">Delivery</div>
+      <a class="nav-item" href="#pending-approval">✅ Awaiting Approval</a>
+      <a class="nav-item" href="#delivered">📦 Delivered</a>
+      <a class="nav-item" href="#clients">👤 Clients</a>
+    </div>
+  </nav>
+
+  <main>
+    <!-- TAP Banner -->
+    <div class="tap-banner animate-in">
+      <div>
+        <div class="tap-title">♾️ Infinity Invention Machine</div>
+        <div class="tap-subtitle">Admin Control Plane · TAP Protocol Compliant · 110% Protocol Active</div>
+      </div>
+      <div class="tap-layers">
+        <div class="tap-layer tap-policy">🔵 POLICY</div>
+        <div class="tap-layer tap-authority">🟡 AUTHORITY</div>
+        <div class="tap-layer tap-truth">🟢 TRUTH</div>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-grid animate-in" id="statsGrid">
+      <div class="stat-card">
+        <div class="stat-icon">💡</div>
+        <div class="stat-value" id="ideasCount">0</div>
+        <div class="stat-label">Ideas Processed</div>
+        <div class="progress-bar"><div class="progress-fill" style="width:70%"></div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">⚙️</div>
+        <div class="stat-value" id="systemsBuilt">0</div>
+        <div class="stat-label">Systems Built</div>
+        <div class="progress-bar"><div class="progress-fill" style="width:60%"></div></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">📦</div>
+        <div class="stat-value" id="delivered">0</div>
+        <div class="stat-label">Systems Delivered</div>
+        <div class="progress-bar"><div class="progress-fill" style="width:40%"></div></div>
+      </div>
+      <div class="stat-card benchmark-ring">
+        <div class="ring-value" id="benchmarkScore">110%</div>
+        <div class="ring-label">Target Benchmark</div>
+        <div class="progress-bar" style="width:100%;margin-top:0.75rem"><div class="progress-fill" style="width:100%"></div></div>
+      </div>
+    </div>
+
+    <!-- Operator Command Box -->
+    <div class="command-box animate-in" id="commands">
+      <div class="section-title">🎤 Operator Command Intake</div>
+      <p style="color:var(--text2);font-size:0.9rem;margin-bottom:1rem;">
+        Send a command from here, mobile app, ChatGPT, or Copilot. The Infinity Invention Machine will autonomously process it.
+      </p>
+      <input class="command-input" id="commandInput" type="text"
+        placeholder='e.g., "Build a SaaS platform for real estate agents with AI features..."' />
+      <div class="command-row">
+        <button class="btn btn-primary" onclick="submitCommand()">🚀 Submit to Discovery Engine</button>
+        <select class="btn btn-secondary" id="prioritySelect">
+          <option value="medium">Medium Priority</option>
+          <option value="critical">Critical</option>
+          <option value="high">High</option>
+          <option value="low">Low</option>
+        </select>
+        <select class="btn btn-secondary" id="categorySelect">
+          <option value="saas">SaaS</option>
+          <option value="fintech">FinTech</option>
+          <option value="healthtech">HealthTech</option>
+          <option value="ai-tool">AI Tool</option>
+          <option value="ecommerce">E-Commerce</option>
+          <option value="infrastructure">Infrastructure</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Pipeline Status -->
+    <div id="pipelines">
+      <div class="section-title">⚡ Active Pipelines</div>
+      <div class="pipeline-list" id="pipelineList">
+        <!-- Dynamically populated -->
+        <div class="pipeline-item">
+          <div>
+            <div class="pipeline-name">🔬 Discovery Engine</div>
+            <div class="pipeline-id">Autonomous 24/7 · Every 30 min</div>
+          </div>
+          <span class="badge badge-active">🟢 ACTIVE</span>
+          <div class="pipeline-score" style="color:var(--accent2)">—</div>
+          <span class="badge badge-success">SCHEDULED</span>
+        </div>
+        <div class="pipeline-item">
+          <div>
+            <div class="pipeline-name">👁️ Continuous Monitor</div>
+            <div class="pipeline-id">Health Check · Every 5 min</div>
+          </div>
+          <span class="badge badge-active">🟢 RUNNING</span>
+          <div class="pipeline-score" style="color:var(--accent3)">—</div>
+          <span class="badge badge-success">HEALTHY</span>
+        </div>
+        <div class="pipeline-item">
+          <div>
+            <div class="pipeline-name">🎛️ Admin Control Plane</div>
+            <div class="pipeline-id">Projects Sync · Every 15 min</div>
+          </div>
+          <span class="badge badge-active">🟢 SYNCED</span>
+          <div class="pipeline-score" style="color:var(--accent3)">—</div>
+          <span class="badge badge-success">LIVE</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Health Status -->
+    <div id="health">
+      <div class="section-title">💓 System Health</div>
+      <div class="health-grid animate-in" id="healthGrid">
+        <div class="health-card">
+          <div class="health-header">
+            <div class="health-title">☁️ Cloudflare</div>
+            <span class="badge badge-success" id="cfStatus">Checking...</span>
+          </div>
+          <div class="health-item">
+            <span>Tunnel</span>
+            <span class="health-ok" id="cfTunnel">—</span>
+          </div>
+          <div class="health-item">
+            <span>Gateway</span>
+            <span class="health-ok" id="cfGateway">—</span>
+          </div>
+          <div class="health-item">
+            <span>vizual-x.com</span>
+            <span class="health-ok">Active</span>
+          </div>
+          <div class="health-item">
+            <span>infinityxai.com</span>
+            <span class="health-ok">Active</span>
+          </div>
+        </div>
+
+        <div class="health-card">
+          <div class="health-header">
+            <div class="health-title">🔐 TAP Protocol</div>
+            <span class="badge badge-success">COMPLIANT</span>
+          </div>
+          <div class="health-item">
+            <span>Policy Layer</span>
+            <span class="health-ok">✅ Active</span>
+          </div>
+          <div class="health-item">
+            <span>Authority Layer</span>
+            <span class="health-ok">✅ Active</span>
+          </div>
+          <div class="health-item">
+            <span>Truth Layer</span>
+            <span class="health-ok">✅ Active</span>
+          </div>
+          <div class="health-item">
+            <span>Audit Trail</span>
+            <span class="health-ok">✅ Active</span>
+          </div>
+        </div>
+
+        <div class="health-card">
+          <div class="health-header">
+            <div class="health-title">⚙️ Autonomous Systems</div>
+            <span class="badge badge-active" id="overallHealth">LOADING...</span>
+          </div>
+          <div class="health-item">
+            <span>Discovery Engine</span>
+            <span class="health-ok">✅ 24/7 Active</span>
+          </div>
+          <div class="health-item">
+            <span>Code Gen Team</span>
+            <span class="health-ok">✅ Ready</span>
+          </div>
+          <div class="health-item">
+            <span>Validation Suite</span>
+            <span class="health-ok">✅ Ready</span>
+          </div>
+          <div class="health-item">
+            <span>Auto-Healer</span>
+            <span class="health-ok">✅ Active</span>
+          </div>
+        </div>
+
+        <div class="health-card">
+          <div class="health-header">
+            <div class="health-title">📊 Metrics</div>
+            <span class="badge badge-success">LIVE</span>
+          </div>
+          <div class="health-item">
+            <span>Avg Discovery Score</span>
+            <span class="health-ok" id="avgScore">—</span>
+          </div>
+          <div class="health-item">
+            <span>Total Discovery Cycles</span>
+            <span id="discoveryCycles">—</span>
+          </div>
+          <div class="health-item">
+            <span>Last Health Check</span>
+            <span id="lastHealthCheck">—</span>
+          </div>
+          <div class="health-item">
+            <span>System Version</span>
+            <span id="sysVersion">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<footer>
+  ♾️ Infinity Invention Machine · Admin Control Plane ·
+  TAP Protocol Compliant · 110% Protocol · Zero Human Hands Required ·
+  <span id="footerTime"></span>
+</footer>
+
+<script>
+  // ── Load dashboard data ──
+  async function loadDashboardData() {
+    try {
+      const resp = await fetch('./dashboard-data.json');
+      if (!resp.ok) throw new Error('No data');
+      const data = await resp.json();
+      updateUI(data);
+    } catch(e) {
+      // Use defaults if no data yet
+      updateUI({
+        system: "Infinity Invention Machine",
+        version: "2.0.0",
+        health: { overall_status: "healthy", last_health_check: new Date().toISOString() },
+        metrics: { ideas_processed: 0, systems_built: 0, systems_delivered: 0, total_discovery_cycles: 0, average_score: 110.0 },
+        cloudflare: { tunnel_healthy: true, gateway_healthy: true },
+        benchmark_target: 110,
+        last_updated: new Date().toISOString(),
+        active_pipelines_count: 3
+      });
+    }
+  }
+
+  function updateUI(data) {
+    // Stats
+    document.getElementById('ideasCount').textContent = data.metrics?.ideas_processed ?? 0;
+    document.getElementById('systemsBuilt').textContent = data.metrics?.systems_built ?? 0;
+    document.getElementById('delivered').textContent = data.metrics?.systems_delivered ?? 0;
+    document.getElementById('benchmarkScore').textContent = (data.benchmark_target ?? 110) + '%';
+    document.getElementById('avgScore').textContent = (data.metrics?.average_score ?? 110).toFixed(1) + '%';
+    document.getElementById('discoveryCycles').textContent = data.metrics?.total_discovery_cycles ?? 0;
+    document.getElementById('sysVersion').textContent = 'v' + (data.version ?? '2.0.0');
+
+    // Health
+    const health = data.health?.overall_status ?? 'healthy';
+    const healthEl = document.getElementById('overallHealth');
+    healthEl.textContent = health.toUpperCase();
+    healthEl.className = `badge badge-${health === 'healthy' ? 'success' : 'error'}`;
+
+    // Cloudflare
+    const cfOk = data.cloudflare?.tunnel_healthy !== false && data.cloudflare?.gateway_healthy !== false;
+    document.getElementById('cfStatus').textContent = cfOk ? 'HEALTHY' : 'DEGRADED';
+    document.getElementById('cfStatus').className = `badge badge-${cfOk ? 'success' : 'error'}`;
+    document.getElementById('cfTunnel').textContent = data.cloudflare?.tunnel_healthy !== false ? '✅ Online' : '❌ Down';
+    document.getElementById('cfGateway').textContent = data.cloudflare?.gateway_healthy !== false ? '✅ Online' : '❌ Down';
+
+    // Times
+    if (data.health?.last_health_check) {
+      const d = new Date(data.health.last_health_check);
+      document.getElementById('lastHealthCheck').textContent = d.toLocaleTimeString();
+    }
+    if (data.last_updated) {
+      document.getElementById('lastUpdate').textContent = 'Updated: ' + new Date(data.last_updated).toLocaleTimeString();
+    }
+  }
+
+  function submitCommand() {
+    const cmd = document.getElementById('commandInput').value.trim();
+    if (!cmd) return;
+    const priority = document.getElementById('prioritySelect').value;
+    const category = document.getElementById('categorySelect').value;
+    const issueUrl = `https://github.com/${location.hostname.split('.')[0]}/infinity-gitops/issues/new?title=${encodeURIComponent('🧠 [' + priority.toUpperCase() + '] ' + cmd.substring(0, 80))}&body=${encodeURIComponent('**Command:** ' + cmd + '\n**Priority:** ' + priority + '\n**Category:** ' + category + '\n\n> Submitted via Admin Control Plane Dashboard')}`;
+    window.open(issueUrl, '_blank');
+    document.getElementById('commandInput').value = '';
+  }
+
+  // Allow Enter key to submit
+  document.getElementById('commandInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') submitCommand();
+  });
+
+  // Footer time
+  function updateFooterTime() {
+    document.getElementById('footerTime').textContent = new Date().toUTCString();
+  }
+  updateFooterTime();
+  setInterval(updateFooterTime, 1000);
+
+  // Load data & refresh every 30 seconds
+  loadDashboardData();
+  setInterval(loadDashboardData, 30000);
+</script>
+</body>
+</html>

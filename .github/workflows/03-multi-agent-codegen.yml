@@ -1,0 +1,352 @@
+name: "⚙️ 03 · Multi-Agent Code Team — Parallel System Build"
+
+# ============================================================
+# The multi-agent code team operates in parallel:
+# - Chief Architect Agent: system design & scaffolding
+# - Frontend Lead Agent: UI/UX with TAP Protocol
+# - Backend Lead Agent: API, DB, business logic
+# - DevSecOps Agent: security, vault, infrastructure
+# - QA Agent: test suite, chaos tests
+# Produces a fully-built, tested "system in a box".
+# ============================================================
+on:
+  workflow_dispatch:
+    inputs:
+      idea_id:
+        description: "Idea ID"
+        required: true
+        type: string
+      issue_number:
+        description: "Control plane issue number"
+        required: false
+        type: string
+      discovery_score:
+        description: "Discovery score"
+        required: false
+        default: "110"
+        type: string
+      phase:
+        description: "Build phase"
+        required: false
+        default: "full"
+        type: choice
+        options: [full, scaffold, frontend, backend, security, test, integrate]
+  repository_dispatch:
+    types: [codegen-trigger]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: codegen-${{ github.event.inputs.idea_id }}
+  cancel-in-progress: false
+
+jobs:
+  # ─────────────────────────────────────────────────────────────
+  # JOB 1 — Chief Architect: Scaffold & System Design
+  # ─────────────────────────────────────────────────────────────
+  chief-architect:
+    name: "🏛️ Chief Architect — System Scaffold"
+    runs-on: ubuntu-latest
+    if: github.event.inputs.phase == 'full' || github.event.inputs.phase == 'scaffold'
+    outputs:
+      scaffold_complete: ${{ steps.scaffold.outputs.complete }}
+      system_type: ${{ steps.scaffold.outputs.system_type }}
+      tech_stack: ${{ steps.scaffold.outputs.tech_stack }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download evolution docs
+        uses: actions/download-artifact@v4
+        with:
+          name: evolution-docs-${{ github.event.inputs.idea_id }}
+          path: .infinity/evolution/
+        continue-on-error: true
+
+      - name: 🏛️ Chief Architect — Design & Scaffold
+        id: scaffold
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python src/agents/codegen/chief_architect.py
+
+      - name: Upload scaffold
+        uses: actions/upload-artifact@v4
+        with:
+          name: codegen-scaffold-${{ github.event.inputs.idea_id }}
+          path: .infinity/codegen/scaffold/
+          retention-days: 30
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 2a — Frontend Lead Agent (parallel with backend)
+  # ─────────────────────────────────────────────────────────────
+  frontend-lead:
+    name: "🎨 Frontend Lead — TAP Protocol UI"
+    runs-on: ubuntu-latest
+    needs: chief-architect
+    if: github.event.inputs.phase == 'full' || github.event.inputs.phase == 'frontend'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+        continue-on-error: true
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download scaffold
+        uses: actions/download-artifact@v4
+        with:
+          name: codegen-scaffold-${{ github.event.inputs.idea_id }}
+          path: .infinity/codegen/scaffold/
+        continue-on-error: true
+
+      - name: 🎨 Frontend Lead — Build UI
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          TECH_STACK: ${{ needs.chief-architect.outputs.tech_stack }}
+        run: python src/agents/codegen/frontend_lead.py
+
+      - name: Upload frontend code
+        uses: actions/upload-artifact@v4
+        with:
+          name: codegen-frontend-${{ github.event.inputs.idea_id }}
+          path: .infinity/codegen/frontend/
+          retention-days: 30
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 2b — Backend Lead Agent (parallel with frontend)
+  # ─────────────────────────────────────────────────────────────
+  backend-lead:
+    name: "⚙️ Backend Lead — API & Business Logic"
+    runs-on: ubuntu-latest
+    needs: chief-architect
+    if: github.event.inputs.phase == 'full' || github.event.inputs.phase == 'backend'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download scaffold
+        uses: actions/download-artifact@v4
+        with:
+          name: codegen-scaffold-${{ github.event.inputs.idea_id }}
+          path: .infinity/codegen/scaffold/
+        continue-on-error: true
+
+      - name: ⚙️ Backend Lead — Build API
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          TECH_STACK: ${{ needs.chief-architect.outputs.tech_stack }}
+        run: python src/agents/codegen/backend_lead.py
+
+      - name: Upload backend code
+        uses: actions/upload-artifact@v4
+        with:
+          name: codegen-backend-${{ github.event.inputs.idea_id }}
+          path: .infinity/codegen/backend/
+          retention-days: 30
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 3 — DevSecOps: Security, Vault & Infrastructure
+  # ─────────────────────────────────────────────────────────────
+  devsecops-engineer:
+    name: "🔒 DevSecOps — Security, Vault & Infra"
+    runs-on: ubuntu-latest
+    needs: [frontend-lead, backend-lead]
+    if: github.event.inputs.phase == 'full' || github.event.inputs.phase == 'security'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download frontend & backend
+        uses: actions/download-artifact@v4
+        with:
+          pattern: codegen-{frontend,backend}-${{ github.event.inputs.idea_id }}
+          path: .infinity/codegen/
+          merge-multiple: true
+        continue-on-error: true
+
+      - name: 🔒 DevSecOps — Security & Vault
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python src/agents/codegen/devsecops_engineer.py
+
+      - name: Upload secured system
+        uses: actions/upload-artifact@v4
+        with:
+          name: codegen-secured-${{ github.event.inputs.idea_id }}
+          path: .infinity/codegen/secured/
+          retention-days: 30
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 4 — QA Agent: Test Suite Generation
+  # ─────────────────────────────────────────────────────────────
+  qa-engineer:
+    name: "✅ QA Engineer — Test Suite Generation"
+    runs-on: ubuntu-latest
+    needs: devsecops-engineer
+    if: github.event.inputs.phase == 'full' || github.event.inputs.phase == 'test'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download secured system
+        uses: actions/download-artifact@v4
+        with:
+          name: codegen-secured-${{ github.event.inputs.idea_id }}
+          path: .infinity/codegen/secured/
+        continue-on-error: true
+
+      - name: ✅ QA — Generate Test Suite
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python src/agents/codegen/qa_engineer.py
+
+      - name: Upload tested system
+        uses: actions/upload-artifact@v4
+        with:
+          name: codegen-tested-${{ github.event.inputs.idea_id }}
+          path: .infinity/codegen/tested/
+          retention-days: 30
+
+  # ─────────────────────────────────────────────────────────────
+  # JOB 5 — System Integration & PR Creation
+  # ─────────────────────────────────────────────────────────────
+  integrate-and-pr:
+    name: "🔀 System Integration & PR Creation"
+    runs-on: ubuntu-latest
+    needs: qa-engineer
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Download all codegen artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: codegen-*-${{ github.event.inputs.idea_id }}
+          path: .infinity/codegen/
+          merge-multiple: true
+        continue-on-error: true
+
+      - name: Configure Git
+        run: |
+          git config --global user.name "Infinity Invention Machine"
+          git config --global user.email "infinity-machine@infinity-x-one-systems.com"
+
+      - name: 🔀 Integrate System & Create PR
+        id: integrate
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IDEA_ID: ${{ github.event.inputs.idea_id }}
+          ISSUE_NUMBER: ${{ github.event.inputs.issue_number }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: python src/agents/codegen/system_integrator.py
+
+      - name: Trigger chaos testing
+        uses: actions/github-script@v7
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              workflow_id: '04-sandbox-chaos-test.yml',
+              ref: 'main',
+              inputs: {
+                idea_id: '${{ github.event.inputs.idea_id }}',
+                issue_number: '${{ github.event.inputs.issue_number || "" }}'
+              }
+            });
