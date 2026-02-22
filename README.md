@@ -1,6 +1,6 @@
-# ♾️ Infinity Invention Machine — infinity-gitops
+# ♾️ Infinity Autonomous GitHub Operations Fabric (IAGOF) — infinity-gitops
 
-> **Zero Human Hands · Autonomous Recursive Self-Improvement · TAP Protocol · 110% Protocol**
+> **Zero Human Hands · Sovereign GitHub-Native Operations · TAP Protocol · 110% Protocol**
 
 [![Admin Dashboard](https://img.shields.io/badge/Admin%20Dashboard-Live-7c3aed?style=for-the-badge)](https://infinity-x-one-systems.github.io/infinity-gitops)
 [![TAP Protocol](https://img.shields.io/badge/TAP%20Protocol-Compliant-blue?style=for-the-badge)](https://github.com/Infinity-X-One-Systems/infinity-gitops)
@@ -11,7 +11,20 @@
 
 ## 🎯 System Overview
 
-The **Infinity Invention Machine** is a fully autonomous, end-to-end system that takes an operator idea from concept to delivered client product — with **zero human hands required** during execution. The operator uses GitHub Projects and GitHub Pages as the enterprise-grade monitoring and approval interface.
+The **Infinity Autonomous GitHub Operations Fabric (IAGOF)** is a fully autonomous, sovereign GitHub-native operations system. It takes an operator idea from concept to delivered product with **zero human hands required** during execution, while providing persistent memory, self-healing, AI provider failover, and org-wide governance.
+
+### IAGOF Core Components
+
+| Component | Path | Purpose |
+|-----------|------|---------|
+| **Reflection Engine** | `src/agents/reflection/` | Persistent event logging, benchmarks, fix-iteration tracking |
+| **AI Router** | `src/agents/ai_router/` | Ollama → Groq → Gemini → Vertex failover routing |
+| **Org Sync Engine** | `src/agents/github_sync/` | GraphQL org-wide repo index + billing optimisation |
+| **Memory Sync** | `infinity-admin-control-plane/memory-sync/` | Nightly reflection → `infinity-core-memory` persistence |
+| **Admin Control Plane** | `infinity-admin-control-plane/` | State, prompts, reflection, orchestrator, dashboard |
+| **Core Memory** | `infinity-core-memory/` | Long-term, session, reflections, rehydration snapshots |
+| **System Prompt** | `infinity-admin-control-plane/prompts/infinity_system_prompt.md` | IAGOF governance document |
+| **Copilot Instructions** | `.github/copilot-instructions.md` | Global Copilot context (VS Code + Mobile + GitHub) |
 
 ## 🏗️ Architecture
 
@@ -171,27 +184,65 @@ Every system built follows the **TAP Protocol** hierarchy:
 ```
 infinity-gitops/
 ├── .github/
-│   ├── workflows/          # 11 autonomous workflow files
-│   ├── ISSUE_TEMPLATE/     # Idea & escalation templates
+│   ├── workflows/                    # 14 autonomous workflow files (00-13)
+│   ├── copilot-instructions.md       # Global Copilot instructions
+│   ├── ISSUE_TEMPLATE/
 │   ├── pull_request_template.md
 │   └── dependabot.yml
 ├── src/
-│   ├── core/               # Base agent, manifest manager
+│   ├── core/                         # Base agent, manifest manager
 │   └── agents/
-│       ├── control_plane/  # Command parser, health monitor, etc.
-│       ├── discovery/      # Vision cortex, invention, simulation agents
-│       ├── codegen/        # Chief architect, frontend/backend leads
-│       ├── validation/     # Headless browser, TAP tester, chaos engineer
-│       └── delivery/       # Client docs, vault, onboarding
-├── docs/                   # GitHub Pages TAP Protocol UI
-├── seedlist/               # Discovery seed sources
-├── templates/              # Document templates
-├── .vscode/                # VS Code configuration
-├── genesis_manifest.json   # System state file
-└── requirements.txt        # Python dependencies
+│       ├── ai_router/                # AI provider router (Ollama→Groq→Gemini→Vertex)
+│       ├── reflection/               # Reflection engine (events, benchmarks)
+│       ├── github_sync/              # GraphQL org sync + billing optimisation
+│       ├── control_plane/            # Command parser, health monitor, etc.
+│       ├── discovery/                # Vision cortex, invention, simulation agents
+│       ├── codegen/                  # Chief architect, frontend/backend leads
+│       ├── validation/               # Headless browser, TAP tester, chaos engineer
+│       └── delivery/                 # Client docs, vault, onboarding
+├── infinity-admin-control-plane/     # IAGOF Admin Control Plane
+│   ├── _STATE/state.json             # Live system state machine
+│   ├── prompts/                      # Infinity prompt library
+│   ├── reflection/                   # Persistent reflection artifacts
+│   ├── orchestrator/config.json      # Orchestrator configuration
+│   ├── github-sync/                  # Org index + billing data
+│   ├── memory-sync/                  # Memory sync scripts
+│   ├── validator/                    # State validation schemas
+│   ├── dashboard/api_hooks.json      # Dashboard API endpoints
+│   └── pwa/manifest.json             # PWA manifest
+├── infinity-core-memory/             # Persistent memory store
+│   ├── long_term/                    # Persistent knowledge base
+│   ├── session/                      # Current session context
+│   ├── reflections/                  # Nightly reflection snapshots
+│   ├── system_prompts/               # Memory-backed system prompts
+│   └── rehydration_snapshots/        # State reconstruction data
+├── docs/                             # GitHub Pages TAP Protocol UI
+├── seedlist/                         # Discovery seed sources
+├── .vscode/                          # VS Code configuration
+├── genesis_manifest.json             # System manifest (IAGOF v3)
+└── requirements.txt                  # Python dependencies
 ```
+
+## 🔄 Workflow Matrix (14 Workflows)
+
+| # | Workflow | Trigger | Purpose |
+|---|----------|---------|---------|
+| 00 | Command Intake | issue/dispatch/mobile/ChatGPT/Copilot | Parse operator commands |
+| 01 | Discovery Engine | schedule (*/30min) | Vision Cortex market discovery |
+| 02 | Evolution Docs | dispatch | Generate full doc evolution suite |
+| 03 | Multi-Agent Codegen | dispatch | Chief Architect + dev team codegen |
+| 04 | Sandbox Chaos Test | dispatch | High-intensity chaos engineering |
+| 05 | Validation Suite | dispatch | TAP Protocol + Playwright validation |
+| 06 | Auto-Fix & Heal | on-failure | Autonomous diagnosis and patching |
+| 07 | Delivery System | on-validation-pass | Client delivery and onboarding |
+| 08 | Admin Control Plane | schedule (*/15min) + push | Projects sync + Pages deploy |
+| 09 | Auto Merge | PR + schedule | Governed auto-merge |
+| 10 | Continuous Monitor | schedule (*/5min) | 24/7 health + Cloudflare keepalive |
+| 11 | **Reflection Sync** | schedule (02:00 UTC) | Nightly → infinity-core-memory |
+| 12 | **Memory Rehydration** | dispatch + cold-start | State reconstruction from memory |
+| 13 | **Org Index Sync** | schedule (03:00 UTC) | GraphQL org repo index + billing |
 
 ---
 
 *Built by Infinity X One Systems · TAP Protocol Compliant · 110% Protocol Active*
-*Zero Human Hands Required · 24/7 Autonomous Operation*
+*Zero Human Hands Required · 24/7 Autonomous Operation · IAGOF v3.0*

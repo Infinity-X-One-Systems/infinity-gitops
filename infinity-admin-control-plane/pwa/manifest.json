@@ -1,0 +1,25 @@
+{
+  "manifest_version": "1.0.0",
+  "app_name": "infinity-orchestrator",
+  "description": "Progressive Web App manifest for Infinity Admin Control Plane",
+  "name": "Infinity Admin Control Plane",
+  "short_name": "InfinityACP",
+  "start_url": "/infinity-gitops/",
+  "display": "standalone",
+  "background_color": "#0a0a0f",
+  "theme_color": "#7c3aed",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "categories": ["productivity", "developer-tools"],
+  "description_full": "IAGOF Admin Control Plane — Sovereign GitHub Operations Fabric Dashboard"
+}

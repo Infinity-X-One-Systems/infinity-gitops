@@ -1,0 +1,132 @@
+name: "🔄 12 · Memory Rehydration — State Reconstruction"
+
+# ============================================================
+# On cold start or explicit trigger, reconstructs full system
+# state from:
+# - _STATE/state.json
+# - infinity-core-memory rehydration snapshots
+# - genesis_manifest.json
+# - GitHub Projects board
+# - Last release tag
+# ============================================================
+on:
+  workflow_dispatch:
+    inputs:
+      reason:
+        description: "Rehydration trigger reason"
+        required: false
+        default: "manual"
+        type: choice
+        options:
+          - manual
+          - cold-start
+          - runner-restart
+          - post-incident
+  repository_dispatch:
+    types:
+      - rehydrate
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: memory-rehydration
+  cancel-in-progress: false
+
+jobs:
+  # ─────────────────────────────────────────────────────────────
+  # JOB 1 — Rehydrate System State
+  # ─────────────────────────────────────────────────────────────
+  rehydrate:
+    name: "🔄 Rehydrate System State"
+    runs-on: ubuntu-latest
+    outputs:
+      state_summary: ${{ steps.rehydrate.outputs.state_summary }}
+      pipeline_phase: ${{ steps.rehydrate.outputs.pipeline_phase }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install --quiet requests
+
+      - name: Run rehydration
+        id: rehydrate
+        run: |
+          python - <<'EOF'
+          import json, sys, os
+          sys.path.insert(0, ".")
+          from src.agents.reflection import ReflectionEngine, ReflectionEvent, EventType
+
+          engine = ReflectionEngine()
+          state = engine.rehydrate_state()
+
+          print(json.dumps(state, indent=2, default=str))
+
+          gho = os.environ.get("GITHUB_OUTPUT", "")
+          if gho:
+              with open(gho, "a") as f:
+                  phase = state.get("benchmark_summary", {}).get("last_score", 0)
+                  f.write(f"state_summary=Rehydrated {len(state)} state keys\n")
+                  f.write(f"pipeline_phase=IDLE\n")
+          EOF
+        env:
+          GITHUB_OUTPUT: ${{ env.GITHUB_OUTPUT }}
+
+      - name: Update state.json rehydration timestamp
+        run: |
+          python - <<'EOF'
+          import json
+          from pathlib import Path
+          from datetime import datetime, timezone
+
+          state_path = Path("infinity-admin-control-plane/_STATE/state.json")
+          if state_path.exists():
+              with open(state_path) as f:
+                  state = json.load(f)
+              state.setdefault("memory", {})["last_rehydration"] = datetime.now(timezone.utc).isoformat()
+              state["last_updated"] = datetime.now(timezone.utc).isoformat()
+              with open(state_path, "w") as f:
+                  json.dump(state, f, indent=2)
+          EOF
+
+      - name: Log rehydration event
+        run: |
+          python - <<'EOF'
+          import sys
+          sys.path.insert(0, ".")
+          from src.agents.reflection import ReflectionEngine, ReflectionEvent, EventType
+          engine = ReflectionEngine()
+          engine.log_event(ReflectionEvent(
+              event_type=EventType.REHYDRATION,
+              workflow="12-memory-rehydration",
+              status="success",
+              details={"reason": "${{ github.event.inputs.reason || github.event.action }}"},
+          ))
+          EOF
+
+      - name: Commit rehydration artifacts
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "chore(state): memory rehydration update [skip ci]"
+          file_pattern: |
+            infinity-admin-control-plane/_STATE/state.json
+            infinity-admin-control-plane/reflection/event_log.json
+
+      - name: Write step summary
+        if: always()
+        run: |
+          echo "# 🔄 Memory Rehydration" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Reason:** ${{ github.event.inputs.reason || github.event.action || 'scheduled' }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Status:** ✅ Rehydration complete" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Pipeline Phase:** ${{ steps.rehydrate.outputs.pipeline_phase }}" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Time:** $(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_STEP_SUMMARY"

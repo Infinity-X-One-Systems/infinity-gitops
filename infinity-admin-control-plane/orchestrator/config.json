@@ -1,0 +1,53 @@
+{
+  "version": "1.0.0",
+  "last_updated": null,
+  "app": "infinity-orchestrator",
+  "org": "Infinity-X-One-Systems",
+  "primary_repo": "infinity-gitops",
+  "prompt_library": {
+    "master": "infinity-admin-control-plane/prompts/infinity_system_prompt.md",
+    "discovery": "infinity-admin-control-plane/prompts/discovery_prompt.md",
+    "codegen": "infinity-admin-control-plane/prompts/codegen_prompt.md",
+    "validation": "infinity-admin-control-plane/prompts/validation_prompt.md",
+    "auto_fix": "infinity-admin-control-plane/prompts/auto_fix_prompt.md",
+    "delivery": "infinity-admin-control-plane/prompts/delivery_prompt.md"
+  },
+  "ai_router": {
+    "default_provider": "ollama",
+    "failover_chain": ["ollama", "groq", "gemini", "vertex"],
+    "token_budget_per_day": 500000,
+    "max_retries": 3
+  },
+  "webhooks": {
+    "repository_dispatch_types": [
+      "operator-command",
+      "copilot-command",
+      "chatgpt-command",
+      "mobile-command",
+      "vizual-x-command",
+      "infinityxai-command",
+      "rehydrate",
+      "org-sync",
+      "reflection-sync"
+    ]
+  },
+  "runners": {
+    "labels": ["sovereign", "discovery", "sandbox", "validator", "reflection"],
+    "fallback": "ubuntu-latest"
+  },
+  "branch_protection": {
+    "required_status_checks": [
+      "pat-protocol",
+      "codeql-analysis",
+      "dependency-scan",
+      "secret-scan",
+      "doc-schema-validate",
+      "state-machine-validate",
+      "chaos-test"
+    ],
+    "require_signed_commits": true,
+    "linear_history": true,
+    "require_codeowners_review": true,
+    "allow_bypass": false
+  }
+}
