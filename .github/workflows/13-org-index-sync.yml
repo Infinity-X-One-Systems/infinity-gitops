@@ -97,7 +97,7 @@ jobs:
 
       - name: Commit org index artifacts
         if: ${{ github.event.inputs.dry_run != 'true' }}
-        uses: stefanzweifel/git-auto-commit-action@v5
+        uses: stefanzweifel/git-auto-commit-action@v7
         with:
           commit_message: "chore(org-sync): nightly org index update [skip ci]"
           file_pattern: |
