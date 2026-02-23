@@ -66,7 +66,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Download discovery artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: discovery-final-${{ github.event.inputs.idea_id }}
           path: .infinity/final/
@@ -126,7 +126,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Download evolution docs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: evolution-docs-${{ github.event.inputs.idea_id }}
           path: .infinity/evolution/

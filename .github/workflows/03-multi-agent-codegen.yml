@@ -73,7 +73,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Download evolution docs
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: evolution-docs-${{ github.event.inputs.idea_id }}
           path: .infinity/evolution/
@@ -128,7 +128,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Download scaffold
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: codegen-scaffold-${{ github.event.inputs.idea_id }}
           path: .infinity/codegen/scaffold/
@@ -175,7 +175,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Download scaffold
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: codegen-scaffold-${{ github.event.inputs.idea_id }}
           path: .infinity/codegen/scaffold/
@@ -222,7 +222,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Download frontend & backend
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           pattern: codegen-{frontend,backend}-${{ github.event.inputs.idea_id }}
           path: .infinity/codegen/
@@ -269,7 +269,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Download secured system
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: codegen-secured-${{ github.event.inputs.idea_id }}
           path: .infinity/codegen/secured/
@@ -314,7 +314,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Download all codegen artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           pattern: codegen-*-${{ github.event.inputs.idea_id }}
           path: .infinity/codegen/

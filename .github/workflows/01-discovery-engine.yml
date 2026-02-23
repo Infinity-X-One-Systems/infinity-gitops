@@ -129,7 +129,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Download research artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: discovery-research-${{ github.run_id }}
           path: .infinity/
@@ -177,7 +177,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Download invention artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: discovery-invention-${{ github.run_id }}
           path: .infinity/invention/
@@ -224,7 +224,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Download all discovery artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           pattern: discovery-*-${{ github.run_id }}
           path: .infinity/
@@ -275,7 +275,7 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Download final discovery package
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: discovery-final-${{ github.event.inputs.idea_id || github.run_id }}
           path: .infinity/final/
