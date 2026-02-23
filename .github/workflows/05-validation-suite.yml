@@ -72,7 +72,7 @@ jobs:
         run: python src/agents/validation/headless_browser_agent.py
 
       - name: Upload browser test results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: browser-results-${{ github.event.inputs.idea_id }}
           path: |
@@ -111,7 +111,7 @@ jobs:
         run: python src/agents/validation/api_validator.py
 
       - name: Upload API test results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: api-results-${{ github.event.inputs.idea_id }}
           path: .infinity/validation/api/
@@ -148,7 +148,7 @@ jobs:
         run: python src/agents/validation/performance_benchmarker.py
 
       - name: Upload perf results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: perf-results-${{ github.event.inputs.idea_id }}
           path: .infinity/validation/performance/

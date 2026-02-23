@@ -94,7 +94,7 @@ jobs:
         run: python src/agents/discovery/vision_cortex.py
 
       - name: Upload research artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: discovery-research-${{ github.run_id }}
           path: |
@@ -145,7 +145,7 @@ jobs:
         run: python src/agents/discovery/invention_agent.py
 
       - name: Upload invention artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: discovery-invention-${{ github.run_id }}
           path: .infinity/invention/
@@ -192,7 +192,7 @@ jobs:
         run: python src/agents/discovery/validation_simulation_agent.py
 
       - name: Upload simulation results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: discovery-simulation-${{ github.run_id }}
           path: .infinity/simulation/
@@ -243,7 +243,7 @@ jobs:
         run: python src/agents/discovery/recursive_iterator.py
 
       - name: Upload final discovery package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: discovery-final-${{ github.event.inputs.idea_id || github.run_id }}
           path: .infinity/final/
