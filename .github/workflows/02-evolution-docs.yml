@@ -161,7 +161,7 @@ jobs:
 
     steps:
       - name: Update Projects board and create sub-issues
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
@@ -243,7 +243,7 @@ jobs:
 
     steps:
       - name: Trigger codegen workflow
-        uses: actions/github-script@v7
+        uses: actions/github-script@v8
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
