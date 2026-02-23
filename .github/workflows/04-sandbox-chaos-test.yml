@@ -101,7 +101,7 @@ jobs:
         run: python src/agents/validation/tap_protocol_tester.py
 
       - name: Upload TAP results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: tap-results-${{ github.event.inputs.idea_id }}
           path: .infinity/validation/tap/
@@ -141,7 +141,7 @@ jobs:
         run: python src/agents/validation/chaos_engineer.py
 
       - name: Upload chaos results
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: chaos-results-${{ github.event.inputs.idea_id }}
           path: .infinity/validation/chaos/
@@ -200,7 +200,7 @@ jobs:
           safety check -r requirements.txt --json > .infinity/validation/safety-report.json || true
 
       - name: Upload dependency scan
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: dep-scan-${{ github.event.inputs.idea_id }}
           path: .infinity/validation/safety-report.json

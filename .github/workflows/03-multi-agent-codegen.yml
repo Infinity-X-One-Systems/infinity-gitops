@@ -89,7 +89,7 @@ jobs:
         run: python src/agents/codegen/chief_architect.py
 
       - name: Upload scaffold
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: codegen-scaffold-${{ github.event.inputs.idea_id }}
           path: .infinity/codegen/scaffold/
@@ -143,7 +143,7 @@ jobs:
         run: python src/agents/codegen/frontend_lead.py
 
       - name: Upload frontend code
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: codegen-frontend-${{ github.event.inputs.idea_id }}
           path: .infinity/codegen/frontend/
@@ -190,7 +190,7 @@ jobs:
         run: python src/agents/codegen/backend_lead.py
 
       - name: Upload backend code
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: codegen-backend-${{ github.event.inputs.idea_id }}
           path: .infinity/codegen/backend/
@@ -237,7 +237,7 @@ jobs:
         run: python src/agents/codegen/devsecops_engineer.py
 
       - name: Upload secured system
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: codegen-secured-${{ github.event.inputs.idea_id }}
           path: .infinity/codegen/secured/
@@ -283,7 +283,7 @@ jobs:
         run: python src/agents/codegen/qa_engineer.py
 
       - name: Upload tested system
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: codegen-tested-${{ github.event.inputs.idea_id }}
           path: .infinity/codegen/tested/
