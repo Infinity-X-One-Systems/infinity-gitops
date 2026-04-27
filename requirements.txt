@@ -2,7 +2,7 @@
 # TAP Protocol | 110% Protocol | Zero Human Hands
 
 # ── Core ──────────────────────────────────────────
-requests>=2.31.0
+requests>=2.33.1
 httpx>=0.27.0
 aiohttp>=3.9.0
 
