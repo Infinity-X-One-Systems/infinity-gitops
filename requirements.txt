@@ -27,7 +27,7 @@ numpy>=1.26.0
 pydantic>=2.7.0
 
 # ── Document Generation ───────────────────────────
-jinja2>=3.1.4
+jinja2>=3.1.6
 markdown>=3.6
 weasyprint>=62.0; sys_platform != "win32"
 
