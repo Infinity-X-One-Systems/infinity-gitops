@@ -59,4 +59,4 @@ prometheus-client>=0.20.0
 sendgrid>=6.11.0
 
 # ── Finance Simulation ────────────────────────────
-scipy>=1.13.0
+scipy>=1.17.1
